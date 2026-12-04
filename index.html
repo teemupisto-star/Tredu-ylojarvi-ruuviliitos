@@ -1,0 +1,2475 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tredu Ylöjärvi – Metsäkoneen moottori ja hydrostaattinen ajovoimansiirto | Liitostekniikan digitaalinen kaksonen</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#172033',
+              925: '#0c1220',
+              950: '#080c16',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #080c16;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+    }
+    /* Custom range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f59e0b;
+      cursor: pointer;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.5);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    /* Subtle industrial grid background */
+    .industrial-grid {
+      background-image: 
+        linear-gradient(to right, rgba(30, 41, 59, 0.35) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 41, 59, 0.35) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    @keyframes shakeFlywheel {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px) rotate(-1.5deg); }
+      40% { transform: translateX(6px) rotate(1.5deg); }
+      60% { transform: translateX(-5px) rotate(-1deg); }
+      80% { transform: translateX(5px) rotate(1deg); }
+    }
+    .animate-shake {
+      animation: shakeFlywheel 0.45s ease-in-out infinite;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+      70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+    }
+    .hotspot-pulse {
+      animation: pulseRing 2s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col industrial-grid selection:bg-amber-500 selection:text-slate-950">
+
+  <!-- TOP HEADER BAR -->
+  <header class="bg-slate-950/90 border-b border-slate-800 sticky top-0 z-30 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
+          <!-- Bolt SVG Icon -->
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M7 3h10l2 3v2H5V6l2-3z" />
+            <rect x="8" y="8" width="8" height="13" rx="1" />
+            <line x1="8" y1="11" x2="16" y2="11" />
+            <line x1="8" y1="14" x2="16" y2="14" />
+            <line x1="8" y1="17" x2="16" y2="17" />
+          </svg>
+          <!-- Efficiency badge -->
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              2. Rajapinta, voitelu &amp; kierteen haitta
+            </h2>
+            <span id="badge-efficiency" class="text-[11px] font-mono font-bold text-emerald-300 bg-emerald-950/70 border border-emerald-500/30 px-2 py-0.5 rounded">
+              Kitkahyötysuhde: 10%
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">
+            Empiirinen 10%→19% kitkamalli • Vastinpintojen muokkaus &amp; kannanaluskitka • Vauhtipyörän &amp; ajopumpun kytkentälaippa
+          </p>
+        </div>
+      </div>
+
+      <!-- MODE NAVIGATION TABS -->
+      <nav class="flex bg-slate-900 p-1 rounded-xl border border-slate-800 self-start md:self-auto w-full md:w-auto overflow-x-auto">
+        <button id="tab-btn-procedure" onclick="switchTab('procedure')"
+          class="tab-btn flex-1 md:flex-none px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-amber-500 text-slate-950 shadow">
+          1. 6-vaiheinen nollavirheproseduuri
+        </button>
+        <button id="tab-btn-simulator" onclick="switchTab('simulator')"
+          class="tab-btn flex-1 md:flex-none px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition-all">
+          2. Vapaa fysiikkasimulaattori
+        </button>
+        <button id="tab-btn-diagnostics" onclick="switchTab('diagnostics')"
+          class="tab-btn flex-1 md:flex-none px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition-all">
+          3. Vianhaun haasteet (Poka-Yoke)
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- LEFT COLUMN: SHARED ENGINEERING PARAMETERS (4 COLS) -->
+    <aside class="lg:col-span-4 space-y-4">
+
+      <!-- NEW CARD 0: TEST BENCH DIGITAL TWIN & INTERACTIVE HOTSPOTS -->
+      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            Kohdejärjestelmä (Tredu Ylöjärvi)
+          </h2>
+          <label class="cursor-pointer px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-semibold text-slate-200 transition">
+            📁 Vaihda oma kuva
+            <input type="file" accept="image/*" class="hidden" onchange="handleBenchImageUpload(event)" />
+          </label>
+        </div>
+
+        <!-- Interactive Image Container with Hotspots -->
+        <div class="relative rounded-xl overflow-hidden border border-slate-700 bg-slate-950 aspect-[4/3] select-none">
+          <img id="bench-photo" src="1000038294.jpg" alt="Tredu Ylöjärvi metsäkoneen moottori ja hydrostaattinen ajovoimansiirto"
+            class="w-full h-full object-cover"
+            onerror="handleBenchImageFallback(this)" />
+
+          <!-- SVG Technical Schematic Overlay / Fallback if image file not in same folder -->
+          <div id="bench-fallback-banner" class="hidden absolute top-2 left-2 right-2 bg-slate-950/90 border border-amber-500/40 rounded-lg px-2.5 py-1.5 text-[10px] text-amber-200 backdrop-blur-sm">
+            💡 <strong>Vinkki:</strong> Tallenna testipenkkikuva nimellä <code class="font-mono text-amber-400">1000038294.jpg</code> samaan kansioon HTML-tiedoston kanssa tai valitse se yllä olevasta <em>Vaihda oma kuva</em> -napista.
+          </div>
+
+          <!-- HOTSPOT 1: Flywheel Housing & Hydrostatic Pump Coupling Flange (Top Center-Left) -->
+          <button type="button" onclick="selectBenchHotspot(1)" id="hotspot-btn-1"
+            style="top: 16%; left: 37%;"
+            class="hotspot-pulse absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-amber-500 text-slate-950 font-mono font-extrabold text-xs border-2 border-white shadow-lg flex items-center justify-center hover:scale-110 transition z-10"
+            title="1. Vauhtipyöräkotelo & hydrostaattipumpun kytkentälaippa">
+            1
+          </button>
+
+          <!-- HOTSPOT 2: Hydrostatic Drive & High-Pressure Lines (Right / Blue Hydraulic Cooler & Lines) -->
+          <button type="button" onclick="selectBenchHotspot(2)" id="hotspot-btn-2"
+            style="top: 56%; left: 77%;"
+            class="absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-sky-500 text-slate-950 font-mono font-extrabold text-xs border-2 border-white shadow-lg flex items-center justify-center hover:scale-110 transition z-10"
+            title="2. Hydrostaattinen ajovoimansiirto & linjasto">
+            2
+          </button>
+
+          <!-- HOTSPOT 3: Control Console IGN / START / THROTTLE (Bottom Center) -->
+          <button type="button" onclick="selectBenchHotspot(3)" id="hotspot-btn-3"
+            style="top: 83%; left: 48%;"
+            class="absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-emerald-500 text-slate-950 font-mono font-extrabold text-xs border-2 border-white shadow-lg flex items-center justify-center hover:scale-110 transition z-10"
+            title="3. Käynnistys- ja kuormituspulpetti (IGN / START / THROTTLE)">
+            3
+          </button>
+
+          <!-- LIVE ENGINE CONSOLE STATUS OVERLAY ON HOTSPOT 3 -->
+          <div id="console-live-indicator" class="hidden absolute bottom-2 left-2 right-2 bg-slate-950/90 border border-emerald-500/60 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono backdrop-blur-sm z-20">
+            <span class="flex items-center gap-1.5 text-emerald-300 font-bold">
+              <span id="console-led" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+              <span id="console-status-label">IGN ON • KUORMITUS 1850 rpm</span>
+            </span>
+            <span id="console-torque-badge" class="text-amber-300 font-bold">1450 Nm</span>
+          </div>
+        </div>
+
+        <!-- Selected Hotspot Technical Info Box -->
+        <div id="hotspot-info-box" class="mt-2.5 bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 text-xs space-y-1">
+          <div class="flex items-center justify-between">
+            <span id="hotspot-title" class="font-bold text-amber-300">1. Vauhtipyöräkotelo &amp; ajopumpun kytkentälaippa</span>
+            <span class="text-[10px] font-mono text-slate-400">Klikkaa 1–3</span>
+          </div>
+          <p id="hotspot-desc" class="text-[11px] text-slate-300 leading-relaxed">
+            Dieselmoottorin vauhtipyörän ja hydrostaattipumpun kytkentälaipan pulttiliitos (M14 10.9). Sykkivä vääntökuorma vaatii pintojen muokkauksen (80 Nm → 0 Nm) ja 2-vaiheisen kulmakiristyksen.
+          </p>
+        </div>
+      </section>
+
+      <!-- CARD 1: BOLT & JOINT SPECS -->
+      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            1. Pultin ja liitoksen määrittely
+          </h2>
+          <span id="badge-bolt-yield" class="text-[11px] font-mono text-slate-300 bg-slate-800 px-2 py-0.5 rounded">
+            F_y = 32,2 kN
+          </span>
+        </div>
+
+        <div class="space-y-3.5 text-sm">
+          <!-- Bolt size & grade -->
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Pulttikoko &amp; lujuusluokka (Vetolevy ≥ 10.9)</label>
+            <select id="select-bolt" onchange="updateSimulation()"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none">
+              <option value="M10_88">M10 × 1.5 — 8.8 (Ei sovellu vetolevyyn / apulaiteliitos, Rp0,2 = 640 N/mm²)</option>
+              <option value="M12_109">M12 × 1.75 — 10.9 (Vetolevy / kytkinlaippa, Rp0,2 = 900 N/mm²)</option>
+              <option value="M14_109" selected>M14 × 2.0 — 10.9 (Oletus: Vetolevy / vauhtipyörä, Rp0,2 = 900 N/mm²)</option>
+              <option value="M16_129">M16 × 2.0 — 12.9 (Raskas ajovoimansiirto, Rp0,2 = 1080 N/mm²)</option>
+            </select>
+            <p id="bolt-formula-note" class="mt-1 text-[11px] font-mono text-slate-400 bg-slate-950/70 p-2 rounded-lg border border-slate-800/80">
+              Kaava: (π × d₃² / 4) × R_p0.2
+            </p>
+            <div id="alert-bolt-grade" class="hidden mt-1.5 text-[11px] font-semibold text-rose-200 bg-rose-950/80 border border-rose-500/60 rounded-lg px-2.5 py-1.5">
+              🚨 LUJUUSLUOKKAVIRHE: Vetolevyn pulttien lujuusluokan on oltava vähintään 10.9 (8.8 myötää ja irtoaa sykkivässä vääntökuormassa)!
+            </div>
+          </div>
+
+          <!-- Thread engagement depth (2.5 x d rule) -->
+          <div>
+            <div class="flex justify-between items-center text-xs mb-1">
+              <span class="text-slate-300 font-medium">Kierrepituus sisässä (Sääntö: ≥ 2,5 × d)</span>
+              <span id="label-thread-depth" class="font-mono font-bold text-emerald-400">36 mm (2,57 × d)</span>
+            </div>
+            <input id="slider-thread-depth" type="range" min="10" max="55" step="1" value="36" oninput="updateSimulation()" class="w-full" />
+            <div id="alert-thread-depth" class="hidden mt-1.5 text-[11px] text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-lg px-2.5 py-1.5">
+              ⚠️ Kierteen korkkaamisriski! Pituus alle 2,5 × d – kierre ei kestä täyttä myötövoimaa.
+            </div>
+          </div>
+
+          <!-- Bolt Head Size: 16mm socket head vs 17mm hex head -->
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Kannan tyyppi &amp; kitkasäde (16 mm kuusiokolokanta vs. 17 mm kuusiokanta)</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="btn-head-17" onclick="setHeadSize(17)"
+                class="head-btn px-2.5 py-2 rounded-xl border text-xs font-semibold text-left transition-all bg-amber-500/15 border-amber-500 text-amber-200">
+                <div>17 mm kuusiokanta</div>
+                <div class="text-[10px] font-normal text-slate-400">Vakio kitkasäde (100%)</div>
+              </button>
+              <button type="button" id="btn-head-16" onclick="setHeadSize(16)"
+                class="head-btn px-2.5 py-2 rounded-xl border text-xs font-semibold text-left transition-all bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700">
+                <div>16 mm kuusiokolokanta</div>
+                <div class="text-[10px] font-normal text-slate-400">Pienempi kitka → kireämmälle</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Joint Stiffness: Hard < 30 deg vs Soft 720 deg -->
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Liitoksen jäykkyys (Kova vs. Pehmeä)</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="btn-stiff-hard" onclick="setJointStiffness('hard')"
+                class="stiff-btn px-2.5 py-2 rounded-xl border text-xs font-semibold text-left transition-all bg-amber-500/15 border-amber-500 text-amber-200">
+                <div>Kova liitos (&lt; 30°)</div>
+                <div class="text-[10px] font-normal text-slate-400">Teräs–teräs, jyrkkä nousu</div>
+              </button>
+              <button type="button" id="btn-stiff-soft" onclick="setJointStiffness('soft')"
+                class="stiff-btn px-2.5 py-2 rounded-xl border text-xs font-semibold text-left transition-all bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700">
+                <div>Pehmeä liitos (720°)</div>
+                <div class="text-[10px] font-normal text-slate-400">Tiiviste / joustava välike</div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CARD 2: FRICTION, LUBRICATION & THREAD FAULT -->
+      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            2. Rajapinta, voitelu &amp; kierteen haitta
+          </h2>
+          <span id="badge-efficiency" class="text-[11px] font-mono font-bold text-emerald-300 bg-emerald-950/70 border border-emerald-500/30 px-2 py-0.5 rounded">
+            Hyötysuhde: 10%
+          </span>
+        </div>
+
+        <div class="space-y-3.5 text-sm">
+          <!-- Lubrication / Empirical Friction Model -->
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Voitelutila (Empiirinen kitkamalli)</label>
+            <select id="select-lube" onchange="updateSimulation()"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none">
+              <option value="dry" selected>Kuiva teräs (50% kanta / 40% kierre / 10% puristus)</option>
+              <option value="oiled">Kevyesti öljytty (47% kanta / 38% kierre / 15% puristus)</option>
+              <option value="greased">Rasvattu / MoS₂ (45% kanta / 36% kierre / 19% puristus [+90%])</option>
+              <option value="rusty">Ruosteinen / likainen (45% kanta / 49% kierre / 6% puristus)</option>
+            </select>
+          </div>
+
+          <!-- Thread Obstruction / Fault + Turns calculation -->
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-xs font-bold text-slate-200">Kierteen vika / haitta (Kierroslaskenta)</div>
+                <div class="text-[11px] text-slate-400">Kierrevika nostaa vastusmomenttia ennen kannan kosketusta</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input id="toggle-thread-fault" type="checkbox" class="sr-only peer" onchange="updateSimulation()" />
+                <div class="w-10 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-300 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-rose-600"></div>
+              </label>
+            </div>
+
+            <div id="thread-fault-controls" class="hidden space-y-2 pt-1 border-t border-slate-800/80">
+              <div class="flex justify-between text-xs">
+                <span class="text-rose-300">Kierteen vastusmomentti (M_haitta):</span>
+                <span id="label-fault-torque" class="font-mono font-bold text-rose-400">45 Nm</span>
+              </div>
+              <input id="slider-fault-torque" type="range" min="15" max="95" step="5" value="45" oninput="updateSimulation()" class="w-full" />
+              <div id="thread-turns-readout" class="text-[11px] font-mono text-amber-300 bg-amber-950/40 border border-amber-500/30 rounded-lg p-2">
+                Vapaat kierrokset sisään: 18,0 kierr. → Haitta pysäyttää kohdassa 16,8 kierr. (1,2 kierr. = 432° vajaaksi!)
+              </div>
+            </div>
+          </div>
+
+          <!-- Pneumatic Impact Wrench Pressure (6.4 bar vs 5.0 bar = -50%) -->
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-1.5">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-semibold text-slate-300">Pulttipyssyn linjapaine (Esikiristys)</span>
+              <span id="label-air-pressure" class="font-mono font-bold text-sky-400">6,4 bar (100% teho)</span>
+            </div>
+            <input id="slider-air-pressure" type="range" min="4.5" max="6.8" step="0.1" value="6.4" oninput="updateSimulation()" class="w-full" />
+            <div class="flex justify-between text-[10px] text-slate-400 font-mono">
+              <span>5,0 bar = -50% teho</span>
+              <span>6,4 bar = 100% teho</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </aside>
+
+    <!-- RIGHT COLUMN: ACTIVE MODE WORKSPACE (8 COLS) -->
+    <div class="lg:col-span-8 space-y-5">
+
+      <!-- =====================================================================
+           TAB 1: 6-STEP NISSAN / SCANIA ZERO-DEFECT PROCEDURE & FLYWHEEL TEST
+           ===================================================================== -->
+      <div id="view-procedure" class="space-y-5">
+
+        <!-- TOP VISUALIZATION ROW: SVG JOINT CROSS-SECTION + LIVE METRICS -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+
+          <!-- SVG BOLT & FLYWHEEL CROSS-SECTION -->
+          <div class="md:col-span-6 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-xl">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Digitaalinen leikkausmalli (Vauhtipyörä / Pumpun laippa)</span>
+              <span id="svg-status-pill" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-slate-800 text-slate-300">
+                LEPOTILA (0 Nm)
+              </span>
+            </div>
+
+            <div class="relative flex items-center justify-center bg-slate-950 rounded-xl border border-slate-800/90 p-2 overflow-hidden">
+              <svg id="joint-svg" viewBox="0 0 360 230" class="w-full h-52">
+                <!-- Background reference grid lines -->
+                <line x1="20" y1="115" x2="340" y2="115" stroke="#1e293b" stroke-dasharray="4 4" />
+                
+                <!-- Base block (Crankshaft flange / Engine block) -->
+                <rect x="65" y="115" width="230" height="95" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+                <text x="76" y="198" fill="#64748b" font-size="10" font-family="JetBrains Mono">MOOTTORIN VAUHTIPYÖRÄ / RUNKO</text>
+
+                <!-- Threaded hole in base block -->
+                <rect x="158" y="115" width="44" height="82" fill="#0f172a" stroke="#334155" stroke-width="1" />
+
+                <!-- Upper clamped plate (Flywheel / Hydrostatic pump flange) -->
+                <g id="svg-upper-plate" transform="translate(0, 0)">
+                  <rect x="55" y="68" width="250" height="44" rx="5" fill="#334155" stroke="#64748b" stroke-width="1.5" />
+                  <text x="68" y="86" fill="#cbd5e1" font-size="10" font-family="JetBrains Mono">AJOPUMPUN KYTKENTÄLAIPPA</text>
+                  <!-- Through hole -->
+                  <rect x="156" y="68" width="48" height="44" fill="#0f172a" />
+                </g>
+
+                <!-- Interface roughness / bedding layer (micro-peaks) -->
+                <g id="svg-roughness-layer">
+                  <path d="M 70 113 L 80 110 L 90 113 L 100 110 L 110 113 L 120 110 L 130 113 L 140 110 L 150 113 M 210 113 L 220 110 L 230 113 L 240 110 L 250 113 L 260 110 L 270 113 L 280 110 L 290 113"
+                    stroke="#f59e0b" stroke-width="2" fill="none" />
+                  <text id="svg-roughness-label" x="212" y="106" fill="#fbbf24" font-size="9" font-family="JetBrains Mono">Mikrokarheus (ei muokattu)</text>
+                </g>
+
+                <!-- Clamping force arrows (green/amber) -->
+                <g id="svg-clamp-arrows" opacity="0.15">
+                  <path d="M 115 48 L 115 65 M 110 60 L 115 65 L 120 60" stroke="#10b981" stroke-width="2.5" fill="none" />
+                  <path d="M 245 48 L 245 65 M 240 60 L 245 65 L 250 60" stroke="#10b981" stroke-width="2.5" fill="none" />
+                  <path d="M 115 135 L 115 118 M 110 123 L 115 118 L 120 123" stroke="#10b981" stroke-width="2.5" fill="none" />
+                  <path d="M 245 135 L 245 118 M 240 123 L 245 118 L 250 123" stroke="#10b981" stroke-width="2.5" fill="none" />
+                </g>
+
+                <!-- BOLT ASSEMBLY -->
+                <g id="svg-bolt-group" transform="translate(0, -14)">
+                  <!-- Bolt Head -->
+                  <rect id="svg-bolt-head" x="142" y="44" width="76" height="22" rx="3" fill="#94a3b8" stroke="#e2e8f0" stroke-width="1.5" />
+                  <line x1="162" y1="44" x2="162" y2="66" stroke="#475569" stroke-width="1.5" />
+                  <line x1="198" y1="44" x2="198" y2="66" stroke="#475569" stroke-width="1.5" />
+                  <!-- Bolt Shank (stretches & changes color with stress) -->
+                  <rect id="svg-bolt-shank" x="163" y="66" width="34" height="114" rx="2" fill="#94a3b8" stroke="#cbd5e1" stroke-width="1" />
+                  <!-- Thread lines -->
+                  <g stroke="#334155" stroke-width="1.5">
+                    <line x1="163" y1="122" x2="197" y2="125" />
+                    <line x1="163" y1="130" x2="197" y2="133" />
+                    <line x1="163" y1="138" x2="197" y2="141" />
+                    <line x1="163" y1="146" x2="197" y2="149" />
+                    <line x1="163" y1="154" x2="197" y2="157" />
+                    <line x1="163" y1="162" x2="197" y2="165" />
+                    <line x1="163" y1="170" x2="197" y2="173" />
+                  </g>
+                </g>
+
+                <!-- Thread fault visual marker -->
+                <g id="svg-fault-marker" class="hidden">
+                  <circle cx="198" cy="136" r="9" fill="#e11d48" />
+                  <text x="198" y="140" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="bold">!</text>
+                  <text x="212" y="140" fill="#fda4af" font-size="9" font-family="JetBrains Mono">Kierteen haitta!</text>
+                </g>
+              </svg>
+            </div>
+
+            <!-- Bedding & Relaxation status bar -->
+            <div class="mt-2.5 flex items-center justify-between text-xs bg-slate-950/90 px-3 py-2 rounded-xl border border-slate-800">
+              <span class="text-slate-400">Vastinpintojen tila:</span>
+              <span id="bedding-status-text" class="font-semibold text-amber-400">Muokkaamaton (Asettumisriski -28%)</span>
+            </div>
+          </div>
+
+          <!-- LIVE TELEMETRY GAUGES -->
+          <div class="md:col-span-6 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-xl">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Liitoksen reaaliaikainen telemetria</span>
+              <span id="telemetry-zone-badge" class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-slate-800 text-slate-300">
+                Alue: Lepotila
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 my-auto">
+              <!-- Clamping Force -->
+              <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                <div class="text-[11px] text-slate-400">Puristusvoima (F_v)</div>
+                <div id="metric-clamp-force" class="text-xl sm:text-2xl font-mono font-extrabold text-white mt-0.5">0,0 kN</div>
+                <div id="metric-clamp-kg" class="text-[11px] font-mono text-slate-400">≈ 0 kg puristusta</div>
+              </div>
+
+              <!-- Yield Utilization % -->
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+              <div class="text-[11px] text-slate-400">Pultin kuormitusaste (myötörajasta)</div>
+              <div id="metric-yield-pct" class="text-xl sm:text-2xl font-mono font-extrabold text-amber-400 mt-0.5">0 %</div>
+              <div id="metric-target-note" class="text-[11px] font-mono text-slate-400">Tavoite: 70–95% myötörajasta</div>
+            </div>
+
+              <!-- Effective Angle & Turns -->
+              <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                <div class="text-[11px] text-slate-400">Tehollinen venymäkulma</div>
+                <div id="metric-eff-angle" class="text-lg sm:text-xl font-mono font-bold text-sky-400 mt-0.5">0°</div>
+                <div id="metric-lost-angle" class="text-[11px] font-mono text-slate-400">Hukkakulma: 0°</div>
+              </div>
+
+              <!-- Flywheel Shear Safety Factor -->
+              <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                <div class="text-[11px] text-slate-400">Vauhtipyörän pitokerroin</div>
+                <div id="metric-safety-factor" class="text-lg sm:text-xl font-mono font-bold text-rose-400 mt-0.5">0,00 ×</div>
+                <div class="text-[11px] font-mono text-slate-400">Vaatimus: ≥ 1,25 ×</div>
+              </div>
+            </div>
+
+            <!-- Progress bar of Clamping Force vs Yield & Ultimate Tensile Strength -->
+            <div class="mt-3 bg-slate-950 border border-slate-800 rounded-xl p-2.5 space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] font-mono">
+                <span id="bar-zone-label" class="font-bold text-slate-300">Alikiristys (Puristusvoima riittämätön)</span>
+                <span id="bar-bolt-condition" class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/40 font-bold">
+                  Pultin tila: EHJÄ
+                </span>
+              </div>
+              <div class="w-full h-3.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700 p-0.5 relative">
+                <div id="bar-clamp-progress" class="h-full rounded-full bg-sky-500 transition-all duration-300" style="width: 0%;"></div>
+              </div>
+              <div id="bar-force-legend" class="flex flex-wrap justify-between gap-1 text-[10px] font-mono text-slate-400">
+                <span>F_v: 0,0 kN (0 kg)</span>
+                <span>Myötö F_y (100%): 94,3 kN</span>
+                <span>Murto F_m (111%): 104,8 kN</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 6-STEP ZERO-DEFECT EXECUTION DECK -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-white">
+                6-vaiheinen nollavirheproseduuri (Vastinpintojen muokkaus + 2× kulmakiristys)
+              </h2>
+              <p class="text-xs text-slate-400">
+                Suorita vaiheet järjestyksessä tai kokeile ohittaa vaiheita (esim. jätä 80 Nm → 0 Nm muokkaus pois) ja aja kuormitustesti.
+              </p>
+            </div>
+            <button type="button" onclick="resetProcedure()"
+              class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 self-start sm:self-auto transition">
+              ↺ Nollaa liitos
+            </button>
+          </div>
+
+          <!-- 6 STEP BUTTONS GRID -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-4">
+            <button type="button" id="step-card-1" onclick="executeProcedureStep(1)"
+              class="step-card p-3 rounded-xl border border-slate-700 bg-slate-950 hover:border-amber-500/70 text-left transition flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono font-bold text-amber-400">VAIHE 1</span>
+                <span id="step-check-1" class="text-xs text-slate-600">○</span>
+              </div>
+              <div id="step-val-1" class="text-base font-mono font-extrabold text-white my-1">40 Nm</div>
+              <div class="text-[11px] text-slate-400 leading-tight">Esikiristys &amp; kannan kosketus</div>
+            </button>
+
+            <button type="button" id="step-card-2" onclick="executeProcedureStep(2)"
+              class="step-card p-3 rounded-xl border border-slate-700 bg-slate-950 hover:border-amber-500/70 text-left transition flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono font-bold text-amber-400">VAIHE 2</span>
+                <span id="step-check-2" class="text-xs text-slate-600">○</span>
+              </div>
+              <div id="step-val-2" class="text-base font-mono font-extrabold text-white my-1">80 Nm</div>
+              <div class="text-[11px] text-slate-400 leading-tight">Vastinpintojen muokkaus pareiksi</div>
+            </button>
+
+            <button type="button" id="step-card-3" onclick="executeProcedureStep(3)"
+              class="step-card p-3 rounded-xl border border-slate-700 bg-slate-950 hover:border-amber-500/70 text-left transition flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono font-bold text-amber-400">VAIHE 3</span>
+                <span id="step-check-3" class="text-xs text-slate-600">○</span>
+              </div>
+              <div id="step-val-3" class="text-base font-mono font-extrabold text-sky-400 my-1">0 Nm</div>
+              <div class="text-[11px] text-slate-400 leading-tight">Täysin auki löysälle (vapautus)</div>
+            </button>
+
+            <button type="button" id="step-card-4" onclick="executeProcedureStep(4)"
+              class="step-card p-3 rounded-xl border border-slate-700 bg-slate-950 hover:border-amber-500/70 text-left transition flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono font-bold text-amber-400">VAIHE 4</span>
+                <span id="step-check-4" class="text-xs text-slate-600">○</span>
+              </div>
+              <div id="step-val-4" class="text-base font-mono font-extrabold text-white my-1">40 Nm</div>
+              <div class="text-[11px] text-slate-400 leading-tight">Uusi lähtömomentti</div>
+            </button>
+
+            <button type="button" id="step-card-5" onclick="executeProcedureStep(5)"
+              class="step-card p-3 rounded-xl border border-slate-700 bg-slate-950 hover:border-amber-500/70 text-left transition flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono font-bold text-emerald-400">VAIHE 5</span>
+                <span id="step-check-5" class="text-xs text-slate-600">○</span>
+              </div>
+              <div id="step-val-5" class="text-base font-mono font-extrabold text-emerald-300 my-1">+90°</div>
+              <div class="text-[11px] text-slate-400 leading-tight">1. kulma: kimmoalue &amp; kitkan murto</div>
+            </button>
+
+            <button type="button" id="step-card-6" onclick="executeProcedureStep(6)"
+              class="step-card p-3 rounded-xl border border-slate-700 bg-slate-950 hover:border-amber-500/70 text-left transition flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono font-bold text-emerald-400">VAIHE 6</span>
+                <span id="step-check-6" class="text-xs text-slate-600">○</span>
+              </div>
+              <div id="step-val-6" class="text-base font-mono font-extrabold text-emerald-300 my-1">+90°</div>
+              <div class="text-[11px] text-slate-400 leading-tight">2. kulma: myötöalue &amp; lukitus</div>
+            </button>
+          </div>
+
+          <!-- DYNAMIC ENGINE / FLYWHEEL LOAD TEST BAR -->
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
+              <div class="text-xs font-bold uppercase tracking-wider text-amber-400">
+                Kuormitustestin kiristystapa:
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+                <button type="button" id="btn-test-mode-proc" onclick="setLoadTestMode('procedure')"
+                  class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition bg-amber-500 text-slate-950">
+                  6-vaiheinen proseduuri
+                </button>
+                <button type="button" id="btn-test-mode-torque" onclick="setLoadTestMode('direct_torque')"
+                  class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition text-slate-300 hover:text-white">
+                  Suora momenttikiristys
+                </button>
+              </div>
+            </div>
+
+            <!-- Direct Torque Quick Controls (visible when 'direct_torque' mode is active) -->
+            <div id="direct-torque-panel" class="hidden bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 space-y-3">
+              <div class="flex flex-col gap-2">
+                <span class="text-xs font-semibold text-slate-200">Kokeile valmiita vertailutilanteita (Suora momenttikiristys):</span>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <button type="button" onclick="applyDirectTorquePreset('greased_ideal')"
+                    class="px-2.5 py-2 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/50 text-left text-[11px] font-mono text-emerald-200 transition">
+                    <div class="font-bold text-emerald-300">✅ Rasvattu (19 % hyötysuhde) + alennettu momentti</div>
+                    <div class="text-[10px] text-emerald-400/90 mt-0.5">Kuormitusaste ~82 % myötörajasta → Pysyy kiinni</div>
+                  </button>
+                  <button type="button" onclick="applyDirectTorquePreset('dry_under')"
+                    class="px-2.5 py-2 rounded-lg bg-amber-950/70 hover:bg-amber-900/80 border border-amber-500/50 text-left text-[11px] font-mono text-amber-200 transition">
+                    <div class="font-bold text-amber-300">⚠️ Kuiva (10 % hyötysuhde) + alennettu momentti</div>
+                    <div class="text-[10px] text-amber-400/90 mt-0.5">Kuormitusaste ~43 % myötörajasta → Alikiristys</div>
+                  </button>
+                  <button type="button" onclick="applyDirectTorquePreset('greased_over')"
+                    class="px-2.5 py-2 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-left text-[11px] font-mono text-rose-200 transition">
+                    <div class="font-bold text-rose-300">🚨 Rasvattu (19 % hyötysuhde) + täysi kuivamomentti</div>
+                    <div class="text-[10px] text-rose-400/90 mt-0.5">Kuormitusaste &gt;135 % myötörajasta → Ylikiristys</div>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Side-by-side Comparison Box for the Two Percentages -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-[11px] font-mono">
+                <div class="p-2 rounded-lg bg-slate-900/90 border border-slate-800">
+                  <div class="text-slate-400">1. Voitelun kitkahyötysuhde (momentista puristukseksi):</div>
+                  <div id="dt-comp-efficiency" class="text-sm font-extrabold text-amber-300 mt-0.5">10 % (Kuiva teräs)</div>
+                  <div class="text-[10px] text-slate-400 mt-0.5">Vakio: 10 % (kuiva) / 19 % (rasvattu)</div>
+                </div>
+                <div class="p-2 rounded-lg bg-slate-900/90 border border-slate-800">
+                  <div class="text-slate-400">2. Pultin kuormitusaste (suhteessa myötörajaan):</div>
+                  <div id="dt-comp-yield" class="text-sm font-extrabold text-emerald-400 mt-0.5">0 % myötörajasta</div>
+                  <div class="text-[10px] text-slate-400 mt-0.5">Vihreä tavoitealue: 70–95 % myötörajasta</div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-3">
+                <span class="text-xs font-semibold text-slate-300 shrink-0">Momentti (Nm):</span>
+                <input id="slider-direct-torque" type="range" min="10" max="320" step="1" value="114" oninput="onDirectTorqueSliderChange()" class="flex-1" />
+                <span id="label-direct-torque" class="font-mono font-extrabold text-sm text-amber-400 w-16 text-right">114 Nm</span>
+              </div>
+              <p class="text-[11px] text-slate-300 bg-slate-950/80 border border-slate-800/80 rounded-lg p-2.5 leading-relaxed">
+                <strong>Huomioi kahden prosenttiluvun ero:</strong> voitelun hyötysuhde (<strong>19 %</strong>) kertoo, kuinka suuri osa momenttiavaimen väännöstä muuttuu puristusvoimaksi. Pultin kuormitusaste (<strong>% myötörajasta</strong>) kertoo, kuinka lähelle katkeamis- ja venymisrajaa pultti kiristyy valitulla momentilla (Nm).
+              </p>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-200">
+                  Metsäkoneen voimansiirto: Käynnistä moottori &amp; hydrostaattinen kuormitustesti
+                </div>
+                <p class="text-xs text-slate-400">
+                  Kytkee ohjauspulpetin (IGN ON / THROTTLE), simuloi sykkivää vääntöiskua ja tarkistaa, pysyykö vauhtipyörän ja ajopumpun kytkentälaippa lukittuna.
+                </p>
+              </div>
+              <button type="button" onclick="runFlywheelLoadTest()"
+                class="px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-amber-500/20 transition shrink-0">
+                ▶ Käynnistä moottori / Kuormitustesti
+              </button>
+            </div>
+          </div>
+
+          <!-- TEST RESULT DIAGNOSTIC BANNER -->
+          <div id="load-test-result" class="hidden mt-4 rounded-xl p-4 border text-sm"></div>
+
+          <!-- EXECUTION LOG -->
+          <div class="mt-4">
+            <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">Asennusloki &amp; fysiikkatapahtumat:</div>
+            <div id="procedure-log" class="bg-slate-950 border border-slate-800/90 rounded-xl p-3 font-mono text-xs text-slate-300 space-y-1 max-h-36 overflow-y-auto">
+              <div class="text-slate-500">&gt; Järjestelmä valmiina. Aloita Vaiheesta 1 (40 Nm) tai testaa poikkeamia.</div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- =====================================================================
+           TAB 2: FREE PHYSICS SIMULATOR (TORQUE VS ANGLE & ATLAS COPCO SPLIT)
+           ===================================================================== -->
+      <div id="view-simulator" class="hidden space-y-5">
+
+        <!-- INTERACTIVE SLIDERS FOR FREE SIMULATION -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-white">Vapaa fysiikkasimulaattori — Momentti, kulma ja kitkajakauma</h2>
+              <p class="text-xs text-slate-400">Säädä kiristysmomenttia tai kiertokulmaa ja vertaa kuivan (10%) ja rasvatun (19%) liitoksen eroa.</p>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" onclick="setFreePreset('dry_ok')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700">
+                Kuiva vakio (10%)
+              </button>
+              <button type="button" onclick="setFreePreset('greased_snap')" class="px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-xs font-semibold text-rose-200 border border-rose-700/60">
+                Rasvattu ylikiristys (19%)
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="font-semibold text-slate-300">Momenttiavaimen asetusarvo (Nm)</span>
+                <span id="free-torque-val" class="font-mono font-bold text-amber-400">114 Nm</span>
+              </div>
+              <input id="slider-free-torque" type="range" min="10" max="320" step="1" value="114" oninput="updateFreeSimulator()" class="w-full" />
+              <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+                <span id="free-min-label">10 Nm</span>
+                <span id="free-mid-label">165 Nm</span>
+                <span id="free-max-label">320 Nm</span>
+              </div>
+            </div>
+
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="font-semibold text-slate-300">Lisäkulmakiristys esikiristyksen jälkeen (°)</span>
+                <span id="free-angle-val" class="font-mono font-bold text-emerald-400">0°</span>
+              </div>
+              <input id="slider-free-angle" type="range" min="0" max="270" step="5" value="0" oninput="updateFreeSimulator()" class="w-full" />
+              <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+                <span>0° (Pelkkä momentti)</span>
+                <span>90°</span>
+                <span>180°</span>
+                <span>270°</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- FREE SIMULATOR READOUT CARDS -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+              <div class="text-[11px] text-slate-400">Puristusvoima (F_v)</div>
+              <div id="free-clamp-kn" class="text-lg font-mono font-extrabold text-white mt-0.5">0,0 kN</div>
+              <div id="free-clamp-kg" class="text-[11px] font-mono text-slate-400">0 kg</div>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+              <div class="text-[11px] text-slate-400">2. Pultin kuormitusaste</div>
+              <div id="free-yield-ratio" class="text-lg font-mono font-extrabold text-emerald-400 mt-0.5">0 %</div>
+              <div id="free-bolt-state" class="text-[11px] font-mono text-slate-400">Tavoite: 70–95% F_y</div>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+              <div class="text-[11px] text-slate-400">Kokonaiskiertokulma</div>
+              <div id="free-total-angle" class="text-lg font-mono font-extrabold text-sky-400 mt-0.5">0°</div>
+              <div id="free-stiffness-note" class="text-11px font-mono text-slate-400">Kova (&lt;30°)</div>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+              <div class="text-[11px] text-slate-400">1. Voitelun kitkahyötysuhde</div>
+              <div id="free-vs-dry" class="text-lg font-mono font-extrabold text-amber-400 mt-0.5">10 %</div>
+              <div id="free-eff-compare" class="text-[11px] font-mono text-slate-400">10% kuiva / 19% rasva</div>
+            </div>
+          </div>
+
+          <!-- Free Simulator Two-Percentages Side-by-Side Comparison Box -->
+          <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-mono">
+            <div class="p-2.5 rounded-lg bg-slate-900/90 border border-slate-800">
+              <div class="text-[11px] text-slate-400">1. Voitelun kitkahyötysuhde (momentista puristusvoimaksi):</div>
+              <div id="free-comp-eff" class="text-sm font-extrabold text-amber-300 mt-0.5">10 % (Kuiva teräs)</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">10 % (kuiva) / 19 % (rasvattu) — pysyy samana momentista riippumatta</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-slate-900/90 border border-slate-800">
+              <div class="text-[11px] text-slate-400">2. Pultin kuormitusaste (puristusvoima suhteessa myötörajaan):</div>
+              <div id="free-comp-yield" class="text-sm font-extrabold text-emerald-400 mt-0.5">0 % myötörajasta</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">Vihreä tavoitealue: 70–95 % myötörajasta</div>
+            </div>
+          </div>
+          <p class="mt-2.5 text-[11px] text-slate-300 bg-slate-950/70 border border-slate-800/80 rounded-lg p-2.5 leading-relaxed">
+            <strong>Huomioi kahden prosenttiluvun ero:</strong> voitelun hyötysuhde (<strong>19 %</strong>) kertoo, kuinka suuri osa momenttiavaimen väännöstä muuttuu puristusvoimaksi. Pultin kuormitusaste (<strong>% myötörajasta</strong>) kertoo, kuinka lähelle katkeamis- ja venymisrajaa pultti kiristyy valitulla momentilla (Nm).
+          </p>
+
+          <!-- Free Simulator Load & Fracture Gauge Bar -->
+          <div class="mt-3 bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-1 text-xs font-mono">
+              <span id="free-bar-zone-label" class="font-bold text-slate-300">Alikiristys (Puristusvoima riittämätön)</span>
+              <span id="free-bar-bolt-condition" class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/40 font-bold text-[11px]">
+                Pultin tila: EHJÄ
+              </span>
+            </div>
+            <div class="w-full h-3.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700 p-0.5">
+              <div id="free-bar-clamp-progress" class="h-full rounded-full bg-sky-500 transition-all duration-300" style="width: 0%;"></div>
+            </div>
+            <div id="free-bar-force-legend" class="flex flex-wrap justify-between gap-1 text-[10px] font-mono text-slate-400">
+              <span>F_v: 0,0 kN (0 kg)</span>
+              <span>Myötö F_y (100%): 94,3 kN</span>
+              <span>Murto F_m (111%): 104,8 kN</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- CHARTS ROW: NOTEBOOK PAGE 13 CURVE + EMPIRICAL ENERGY SPLIT -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+
+          <!-- TORQUE-ANGLE CURVE CANVAS (SIVU 13) -->
+          <section class="md:col-span-7 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400">
+                  Momentti–kiertokulmakäyrä (Ruutuvihko s. 13)
+                </h3>
+                <p class="text-[11px] text-slate-400">Kimmoalue (jyrkkä nousu) → Myötöalue (jännitys vakiona, muodonmuutos kasvaa)</p>
+              </div>
+            </div>
+            <div class="relative flex-1 min-h-[240px] bg-slate-950 border border-slate-800 rounded-xl p-2">
+              <canvas id="canvas-torque-curve" class="w-full h-full block"></canvas>
+            </div>
+          </section>
+
+          <!-- EMPIRICAL ENERGY DISTRIBUTION (50/40/10 vs 45/36/19) -->
+          <section class="md:col-span-5 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col justify-between">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-1">
+                Vääntömomentin jakautuminen (Laboratoriomittaus)
+              </h3>
+              <p class="text-[11px] text-slate-400 mb-3">
+                Kuiva: 50% kanta / 40% kierre / 10% puristus<br />
+                Voideltu: 45% kanta / 36% kierre / 19% puristus
+              </p>
+
+              <!-- Stacked Horizontal Breakdown Bar -->
+              <div class="space-y-3">
+                <div>
+                  <div class="flex justify-between text-xs font-mono mb-1">
+                    <span class="text-slate-300">Nykyinen tila:</span>
+                    <span id="split-summary-label" class="text-amber-300 font-bold">50% / 40% / 10%</span>
+                  </div>
+                  <div class="w-full h-7 rounded-xl overflow-hidden flex font-mono text-[11px] font-bold border border-slate-700">
+                    <div id="bar-split-head" class="bg-rose-600/90 text-white flex items-center justify-center transition-all duration-300" style="width: 50%;">50%</div>
+                    <div id="bar-split-thread" class="bg-amber-500/90 text-slate-950 flex items-center justify-center transition-all duration-300" style="width: 40%;">40%</div>
+                    <div id="bar-split-clamp" class="bg-emerald-500 text-slate-950 flex items-center justify-center transition-all duration-300" style="width: 10%;">10%</div>
+                  </div>
+                </div>
+
+                <!-- Legend -->
+                <div class="grid grid-cols-1 gap-1.5 text-xs bg-slate-950 p-3 rounded-xl border border-slate-800">
+                  <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-2"><span class="w-3 h-3 rounded bg-rose-600 inline-block"></span> Kitka kannan alla</span>
+                    <span id="leg-head" class="font-mono font-bold text-rose-300">50 %</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-2"><span class="w-3 h-3 rounded bg-amber-500 inline-block"></span> Kitka kierteessä</span>
+                    <span id="leg-thread" class="font-mono font-bold text-amber-300">40 %</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-2"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> Hyödyllinen puristusvoima</span>
+                    <span id="leg-clamp" class="font-mono font-bold text-emerald-300">10 %</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 leading-relaxed">
+              <strong>Nyrkkisääntö:</strong> Kun pultti rasvataan, hyödyllinen osuus nousee 10 % → 19 % (+90 % puristusvoimaa). Jos momenttia ei pienennetä, pultti katkeaa tai venyy myötörajan yli!
+            </div>
+          </section>
+
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           TAB 3: TROUBLESHOOTING CHALLENGES (POKA-YOKE & ROOT CAUSE)
+           ===================================================================== -->
+      <div id="view-diagnostics" class="hidden space-y-5">
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-white">Vianhaun diagnostiikkahaasteet (Kenttätapaukset &amp; Poka-Yoke)</h2>
+              <p class="text-xs text-slate-400">Tutki mittausarvot, tunnista juurisyy ja valitse nollavirhe-korjaustoimenpide.</p>
+            </div>
+            <span id="diag-score-badge" class="px-3 py-1 rounded-xl bg-emerald-950 border border-emerald-500/40 text-xs font-mono font-bold text-emerald-300 self-start sm:self-auto">
+              Ratkaistu: 0 / 4
+            </span>
+          </div>
+
+          <!-- Scenario Selector Pills -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mb-5">
+            <button type="button" onclick="selectScenario(0)" id="scen-btn-0"
+              class="scen-btn p-2.5 rounded-xl border text-left text-xs font-semibold transition bg-amber-500/15 border-amber-500 text-amber-200">
+              <div class="font-mono text-[10px] opacity-75">CASE 1 • KANNANALUSKITKA</div>
+              <div>Vauhtipyörät irtoavat ajossa</div>
+            </button>
+            <button type="button" onclick="selectScenario(1)" id="scen-btn-1"
+              class="scen-btn p-2.5 rounded-xl border text-left text-xs font-semibold transition bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700">
+              <div class="font-mono text-[10px] opacity-75">CASE 2 • VOITELUN VAIKUTUS</div>
+              <div>8.8-pultit katkeavat kiristyksessä</div>
+            </button>
+            <button type="button" onclick="selectScenario(2)" id="scen-btn-2"
+              class="scen-btn p-2.5 rounded-xl border text-left text-xs font-semibold transition bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700">
+              <div class="font-mono text-[10px] opacity-75">CASE 3 • PAINEILMA</div>
+              <div>Laippa vuotaa vaikka pyssy hakkasi</div>
+            </button>
+            <button type="button" onclick="selectScenario(3)" id="scen-btn-3"
+              class="scen-btn p-2.5 rounded-xl border text-left text-xs font-semibold transition bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700">
+              <div class="font-mono text-[10px] opacity-75">CASE 4 • KIERTEEN HAITTA</div>
+              <div>Kulmakiristys jätti liitoksen löysälle</div>
+            </button>
+          </div>
+
+          <!-- Active Scenario Card -->
+          <div id="scenario-container" class="bg-slate-950 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+            <!-- Populated by JS -->
+          </div>
+        </section>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-slate-800/80 bg-slate-950/80 py-3 px-4 sm:px-6 text-center text-[11px] text-slate-500">
+    Tredu Ylöjärvi • Metsäkoneen moottori ja hydrostaattinen ajovoimansiirto — Liitostekniikan digitaalinen kaksonen
+  </footer>
+
+  <!-- APPLICATION LOGIC -->
+  <script>
+    // =========================================================================
+    // 0. BENCH IMAGE & INTERACTIVE HOTSPOTS (TREDU YLÖJÄRVI)
+    // =========================================================================
+    const BENCH_HOTSPOTS = {
+      1: {
+        title: '1. Vauhtipyöräkotelo & ajopumpun kytkentälaippa',
+        desc: 'Dieselmoottorin vauhtipyörän ja hydrostaattipumpun kytkentälaipan pulttiliitos (M14 10.9). Sykkivä vääntökuorma vaatii pintojen muokkauksen (80 Nm → 0 Nm) ja 2-vaiheisen kulmakiristyksen.'
+      },
+      2: {
+        title: '2. Hydrostaattinen ajovoimansiirto & linjasto',
+        desc: 'Korkeapainehydrauliikan paineiskut ja tärinä välittyvät suoraan kytkentälaipan ja runkopulttien leikkauskuormaksi. Alikiristetty liitos alkaa elää välittömästi.'
+      },
+      3: {
+        title: '3. Käynnistys- ja kuormituspulpetti (IGN / START / THROTTLE)',
+        desc: 'Testipenkin ohjauspulpetti. Kun käynnistät kuormitustestin, moottori kuormittaa voimansiirtoa ja paljastaa asettumisrelaksaation sekä kierteen haitat.'
+      }
+    };
+
+    function selectBenchHotspot(id) {
+      const spot = BENCH_HOTSPOTS[id];
+      if (!spot) return;
+      document.getElementById('hotspot-title').textContent = spot.title;
+      document.getElementById('hotspot-desc').textContent = spot.desc;
+
+      [1, 2, 3].forEach(num => {
+        const btn = document.getElementById(`hotspot-btn-${num}`);
+        if (num === id) {
+          btn.classList.add('hotspot-pulse', 'ring-2', 'ring-white');
+        } else {
+          btn.classList.remove('hotspot-pulse', 'ring-2', 'ring-white');
+        }
+      });
+    }
+
+    function handleBenchImageUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = document.getElementById('bench-photo');
+        img.src = e.target.result;
+        document.getElementById('bench-fallback-banner').classList.add('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleBenchImageFallback(imgEl) {
+      // Generates a clean technical SVG schematic if 1000038294.jpg is not alongside the HTML file
+      const svgSchematic = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
+          <defs>
+            <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#0f172a"/>
+              <stop offset="100%" stop-color="#1e293b"/>
+            </linearGradient>
+          </defs>
+          <rect width="640" height="480" fill="url(#bg)"/>
+          <g stroke="#334155" stroke-width="1">
+            <line x1="0" y1="120" x2="640" y2="120"/><line x1="0" y1="240" x2="640" y2="240"/>
+            <line x1="0" y1="360" x2="640" y2="360"/><line x1="160" y1="0" x2="160" y2="480"/>
+            <line x1="320" y1="0" x2="320" y2="480"/><line x1="480" y1="0" x2="480" y2="480"/>
+          </g>
+          <!-- Diesel Engine Block -->
+          <rect x="130" y="125" width="220" height="165" rx="14" fill="#1e293b" stroke="#64748b" stroke-width="3"/>
+          <text x="240" y="205" text-anchor="middle" fill="#e2e8f0" font-family="monospace" font-size="16" font-weight="bold">DIESELMOOTTORI</text>
+          <text x="240" y="228" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="12">Tredu Ylöjärvi -testipenkki</text>
+          <!-- Flywheel & Hydrostatic Pump Coupling -->
+          <rect x="205" y="65" width="70" height="55" rx="8" fill="#334155" stroke="#f59e0b" stroke-width="3"/>
+          <text x="240" y="96" text-anchor="middle" fill="#fbbf24" font-family="monospace" font-size="11" font-weight="bold">LAIPPA</text>
+          <!-- Hydrostatic Cooler & Lines -->
+          <rect x="440" y="180" width="60" height="170" rx="10" fill="#0284c7" stroke="#38bdf8" stroke-width="2"/>
+          <path d="M 350 220 Q 400 220 440 240" stroke="#38bdf8" stroke-width="6" fill="none"/>
+          <!-- Control Console -->
+          <rect x="210" y="340" width="200" height="105" rx="10" fill="#334155" stroke="#94a3b8" stroke-width="2"/>
+          <circle cx="255" cy="378" r="10" fill="#10b981"/>
+          <circle cx="365" cy="378" r="14" fill="#ef4444"/>
+          <text x="310" y="425" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="11">IGN • START • THROTTLE</text>
+        </svg>`;
+      imgEl.onerror = null;
+      imgEl.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgSchematic);
+      document.getElementById('bench-fallback-banner').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 1. ENGINEERING DATA & CONSTANTS
+    // =========================================================================
+    const BOLT_SPECS = {
+      M10_88: {
+        name: 'M10 × 1.5 — 8.8 (Ei sovellu vetolevyyn)',
+        grade: '8.8',
+        isFlexplateApproved: false,
+        d: 10,
+        d3: 8.0,
+        pitch: 1.5,
+        rm: 800,
+        rp02: 640,
+        // Exact notebook calculation with pi = 3.14 -> 32,154 N (~3,200 kg), ultimate = 40,192 N (125% Fy)
+        fy: 32154,
+        fm: 40192,
+        fractureRatioPct: 125.0,
+        flywheelReqN: 24000,
+        procSnugNm: 15,
+        procBedNm: 30,
+        sliderMaxNm: 100,
+        note: '8.8 (Ei sovellu vetolevyyn): Myötö F_y = 32 154 N (≈ 3200 kg), Murto F_m = 40 192 N (125% F_y)'
+      },
+      M12_109: {
+        name: 'M12 × 1.75 — 10.9 (Vetolevy)',
+        grade: '10.9',
+        isFlexplateApproved: true,
+        d: 12,
+        d3: 9.85,
+        pitch: 1.75,
+        rm: 1000,
+        rp02: 900,
+        fy: 68585,
+        fm: 76205,
+        fractureRatioPct: 111.1,
+        flywheelReqN: 46000,
+        procSnugNm: 30,
+        procBedNm: 60,
+        sliderMaxNm: 220,
+        note: '10.9: Myötö F_y = 68 585 N (≈ 6991 kg), Murto F_m = 76 205 N (111,1% F_y)'
+      },
+      M14_109: {
+        name: 'M14 × 2.0 — 10.9 (Oletus: Vetolevy / vauhtipyörä)',
+        grade: '10.9',
+        isFlexplateApproved: true,
+        d: 14,
+        d3: 11.55,
+        pitch: 2.0,
+        rm: 1000,
+        rp02: 900,
+        fy: 94296,
+        fm: 104773,
+        fractureRatioPct: 111.1,
+        flywheelReqN: 65000,
+        procSnugNm: 40,
+        procBedNm: 80,
+        sliderMaxNm: 320,
+        note: '10.9 (Oletus): Myötö F_y = 94 296 N (≈ 9612 kg), Murto F_m = 104 773 N (111,1% F_y)'
+      },
+      M16_129: {
+        name: 'M16 × 2.0 — 12.9 (Raskas ajovoimansiirto)',
+        grade: '12.9',
+        isFlexplateApproved: true,
+        d: 16,
+        d3: 13.55,
+        pitch: 2.0,
+        rm: 1200,
+        rp02: 1080,
+        fy: 155745,
+        fm: 173050,
+        fractureRatioPct: 111.1,
+        flywheelReqN: 108000,
+        procSnugNm: 65,
+        procBedNm: 130,
+        sliderMaxNm: 520,
+        note: '12.9: Myötö F_y = 155 745 N (≈ 15 876 kg), Murto F_m = 173 050 N (111,1% F_y)'
+      }
+    };
+
+    const LUBE_SPECS = {
+      dry:     { label: 'Kuiva teräs', headPct: 50, threadPct: 40, clampPct: 10 },
+      oiled:   { label: 'Kevyesti öljytty', headPct: 48, threadPct: 38, clampPct: 14 },
+      greased: { label: 'Rasvattu / MoS₂', headPct: 45, threadPct: 36, clampPct: 19 },
+      rusty:   { label: 'Ruosteinen / likainen', headPct: 52, threadPct: 42, clampPct: 6 }
+    };
+
+    // Global application state
+    const state = {
+      activeTab: 'procedure',
+      loadTestMode: 'procedure', // 'procedure' or 'direct_torque'
+      headSize: 17,          // 17 mm or 16 mm
+      stiffness: 'hard',     // 'hard' (<30 deg) or 'soft' (720 deg)
+      lastBoltKey: 'M14_109',
+      // 6-step procedure state
+      completedSteps: [],
+      isBedded: false,       // True when step 2 (80 Nm) was done
+      isLoosenedAfterBed: false, // True when step 3 (0 Nm) done after step 2
+      currentTorque: 0,
+      addedAngle: 0,
+      effectiveAngle: 0,
+      lostAngle: 0,
+      clampingForceN: 0,
+      relaxationApplied: false,
+      snapped: false,
+      // Diagnostics challenges state
+      currentScenario: 0,
+      solvedScenarios: [false, false, false, false]
+    };
+
+    // Exact conversion: F_v (N) = (M / r_eff) * eff * headFactor, where r_eff = 0.0002 * d (meters)
+    function computeRatedTorques(bolt) {
+      const rEff = 0.0002 * bolt.d;
+      const greasedRatedNm = Math.max(5, Math.round((0.82 * bolt.fy * rEff) / 0.19));
+      const dryRatedNm = Math.max(10, Math.round((0.82 * bolt.fy * rEff) / 0.10));
+      return { rEff, greasedRatedNm, dryRatedNm };
+    }
+
+    function syncBoltScaledControls(boltKey, forceResetValues = false) {
+      const bolt = BOLT_SPECS[boltKey];
+      const { greasedRatedNm } = computeRatedTorques(bolt);
+
+      // Update 6-step procedure card torque labels
+      document.getElementById('step-val-1').textContent = `${bolt.procSnugNm} Nm`;
+      document.getElementById('step-val-2').textContent = `${bolt.procBedNm} Nm`;
+      document.getElementById('step-val-3').textContent = '0 Nm';
+      document.getElementById('step-val-4').textContent = `${bolt.procSnugNm} Nm`;
+
+      // Update slider ranges to fit the selected bolt size cleanly
+      const minNm = Math.max(5, Math.round(greasedRatedNm * 0.25));
+      const maxNm = bolt.sliderMaxNm;
+      const midNm = Math.round((minNm + maxNm) / 2);
+
+      const dtSlider = document.getElementById('slider-direct-torque');
+      const freeSlider = document.getElementById('slider-free-torque');
+      if (dtSlider && freeSlider) {
+        dtSlider.min = minNm;
+        dtSlider.max = maxNm;
+        freeSlider.min = minNm;
+        freeSlider.max = maxNm;
+
+        const minLbl = document.getElementById('free-min-label');
+        const midLbl = document.getElementById('free-mid-label');
+        const maxLbl = document.getElementById('free-max-label');
+        if (minLbl) minLbl.textContent = `${minNm} Nm`;
+        if (midLbl) midLbl.textContent = `${midNm} Nm`;
+        if (maxLbl) maxLbl.textContent = `${maxNm} Nm`;
+
+        if (forceResetValues || state.lastBoltKey !== boltKey) {
+          dtSlider.value = greasedRatedNm;
+          freeSlider.value = greasedRatedNm;
+          document.getElementById('label-direct-torque').textContent = `${greasedRatedNm} Nm`;
+          document.getElementById('free-torque-val').textContent = `${greasedRatedNm} Nm`;
+          // Adjust thread depth default to a safe 2.6 * d when switching bolt size
+          const depthSlider = document.getElementById('slider-thread-depth');
+          if (depthSlider && state.lastBoltKey !== boltKey) {
+            depthSlider.value = Math.min(55, Math.max(10, Math.round(bolt.d * 2.6)));
+          }
+        }
+      }
+      state.lastBoltKey = boltKey;
+    }
+
+    // =========================================================================
+    // 2. TAB NAVIGATION & PARAMETER CONTROLS
+    // =========================================================================
+    function setLoadTestMode(mode) {
+      state.loadTestMode = mode;
+      const btnProc = document.getElementById('btn-test-mode-proc');
+      const btnTorq = document.getElementById('btn-test-mode-torque');
+      const panel = document.getElementById('direct-torque-panel');
+      document.getElementById('load-test-result').classList.add('hidden');
+      document.getElementById('svg-upper-plate').classList.remove('animate-shake');
+
+      if (mode === 'procedure') {
+        btnProc.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold transition bg-amber-500 text-slate-950';
+        btnTorq.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold transition text-slate-300 hover:text-white';
+        panel.classList.add('hidden');
+        recalculateProcedurePhysics();
+      } else {
+        btnTorq.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold transition bg-amber-500 text-slate-950';
+        btnProc.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold transition text-slate-300 hover:text-white';
+        panel.classList.remove('hidden');
+        onDirectTorqueSliderChange();
+      }
+    }
+
+    function applyDirectTorquePreset(preset) {
+      const ctx = getPhysicsContext();
+      const { greasedRatedNm, dryRatedNm } = computeRatedTorques(ctx.bolt);
+
+      const slider = document.getElementById('slider-direct-torque');
+      if (preset === 'greased_ideal') {
+        document.getElementById('select-lube').value = 'greased';
+        slider.value = Math.min(Number(slider.max), Math.max(Number(slider.min), greasedRatedNm));
+      } else if (preset === 'dry_under') {
+        document.getElementById('select-lube').value = 'dry';
+        slider.value = Math.min(Number(slider.max), Math.max(Number(slider.min), greasedRatedNm));
+      } else if (preset === 'greased_over') {
+        document.getElementById('select-lube').value = 'greased';
+        slider.value = Math.min(Number(slider.max), Math.max(Number(slider.min), dryRatedNm));
+      }
+      updateSimulation();
+      onDirectTorqueSliderChange();
+    }
+
+    function onDirectTorqueSliderChange() {
+      const val = parseFloat(document.getElementById('slider-direct-torque').value);
+      document.getElementById('label-direct-torque').textContent = `${val} Nm`;
+      // Sync with Free Simulator slider as well
+      const freeSlider = document.getElementById('slider-free-torque');
+      if (freeSlider) {
+        freeSlider.value = val;
+        document.getElementById('free-torque-val').textContent = `${val} Nm`;
+      }
+      recalculateProcedurePhysics();
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      ['procedure', 'simulator', 'diagnostics'].forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tabName) {
+          view.classList.remove('hidden');
+          btn.classList.add('bg-amber-500', 'text-slate-950', 'shadow');
+          btn.classList.remove('text-slate-300');
+        } else {
+          view.classList.add('hidden');
+          btn.classList.remove('bg-amber-500', 'text-slate-950', 'shadow');
+          btn.classList.add('text-slate-300');
+        }
+      });
+
+      if (tabName === 'simulator') {
+        updateFreeSimulator();
+        setTimeout(drawTorqueAngleCurve, 30);
+      } else if (tabName === 'diagnostics') {
+        renderScenario();
+      }
+    }
+
+    function setHeadSize(size) {
+      state.headSize = Number(size);
+      const b17 = document.getElementById('btn-head-17');
+      const b16 = document.getElementById('btn-head-16');
+      if (state.headSize === 17) {
+        b17.className = 'head-btn px-2.5 py-2 rounded-xl border text-xs font-semibold text-left transition-all bg-amber-500/15 border-amber-500 text-amber-200';
+        b16.className = 'head-btn px-2.5 py-2 rounded-xl border text-xs font-semibold text-left transition-all bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700';
+      } else {
+        b16.className = 'head-btn px-2.5 py-2 rounded-xl border text-xs font-semibold text-left transition-all bg-amber-500/15 border-amber-500 text-amber-200';
+        b17.className = 'head-btn px-2.5 py-2 rounded-xl border text-xs font-semibold text-left transition-all bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700';
+      }
+      updateSimulation();
+    }
+
+    function setJointStiffness(mode) {
+      state.stiffness = mode;
+      const bHard = document.getElementById('btn-stiff-hard');
+      const bSoft = document.getElementById('btn-stiff-soft');
+      if (mode === 'hard') {
+        bHard.className = 'stiff-btn px-2.5 py-2 rounded-xl border text-xs font-semibold text-left transition-all bg-amber-500/15 border-amber-500 text-amber-200';
+        bSoft.className = 'stiff-btn px-2.5 py-2 rounded-xl border text-xs font-semibold text-left transition-all bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700';
+      } else {
+        bSoft.className = 'stiff-btn px-2.5 py-2 rounded-xl border text-xs font-semibold text-left transition-all bg-amber-500/15 border-amber-500 text-amber-200';
+        bHard.className = 'stiff-btn px-2.5 py-2 rounded-xl border text-xs font-semibold text-left transition-all bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700';
+      }
+      updateSimulation();
+    }
+
+    // =========================================================================
+    // 3. CORE PHYSICS ENGINE (SHARED ACROSS MODES)
+    // =========================================================================
+    function getPhysicsContext() {
+      const boltKey = document.getElementById('select-bolt').value;
+      const bolt = BOLT_SPECS[boltKey];
+      const lubeKey = document.getElementById('select-lube').value;
+      const lube = LUBE_SPECS[lubeKey];
+
+      const threadDepth = parseFloat(document.getElementById('slider-thread-depth').value);
+      const minRequiredDepth = 2.5 * bolt.d;
+      const threadRatio = threadDepth / bolt.d;
+      const threadStripRisk = threadDepth < minRequiredDepth;
+
+      const hasThreadFault = document.getElementById('toggle-thread-fault').checked;
+      const faultTorque = parseFloat(document.getElementById('slider-fault-torque').value);
+
+      const airPressure = parseFloat(document.getElementById('slider-air-pressure').value);
+      // 6.4 bar = 100%, 5.0 bar = 50% (linear interpolation around those two points)
+      const wrenchPowerPct = Math.max(25, Math.min(115, Math.round(100 - ((6.4 - airPressure) / 1.4) * 50)));
+
+      // 17 mm kuusiokanta = vakiotaso (1.00)
+      // 16 mm kuusiokolokanta = pienempi kitkasäde -> +8 % puristusvoimaa (1.08)
+      const headFactor = Number(state.headSize) === 16 ? 1.08 : 1.00;
+
+      // Base lubrication efficiency (%) and effective efficiency including head factor
+      const baseClampPct = lube.clampPct;
+      const effClampPct = Math.min(24, baseClampPct * headFactor);
+
+      // Turns calculation: required full turns = threadDepth / pitch
+      const totalRequiredTurns = threadDepth / bolt.pitch;
+      // If thread fault exists, premature resistance stops hand/initial spin early
+      const lostTurns = hasThreadFault ? Math.min(2.2, (faultTorque / 45) * 1.15) : 0;
+      const lostDegrees = Math.round(lostTurns * 360);
+
+      // Effective yield capacity (reduced if thread engagement < 2.5 x d)
+      const stripFactor = threadStripRisk ? (threadDepth / minRequiredDepth) : 1.0;
+      const maxSafeForceN = bolt.fy * stripFactor;
+
+      return {
+        boltKey,
+        bolt,
+        lubeKey,
+        lube,
+        threadDepth,
+        minRequiredDepth,
+        threadRatio,
+        threadStripRisk,
+        hasThreadFault,
+        faultTorque,
+        airPressure,
+        wrenchPowerPct,
+        headFactor,
+        baseClampPct,
+        effClampPct,
+        totalRequiredTurns,
+        lostTurns,
+        lostDegrees,
+        maxSafeForceN
+      };
+    }
+
+    function updateSimulation() {
+      const boltKey = document.getElementById('select-bolt').value;
+      const boltChanged = boltKey !== state.lastBoltKey;
+      syncBoltScaledControls(boltKey, false);
+      if (boltChanged && state.completedSteps.length > 0) {
+        resetProcedure();
+        return;
+      }
+
+      const ctx = getPhysicsContext();
+
+      // Update left-column badges & readouts
+      document.getElementById('badge-bolt-yield').textContent = `F_y = ${(ctx.bolt.fy / 1000).toFixed(1)} kN`;
+      document.getElementById('bolt-formula-note').textContent = ctx.bolt.note;
+
+      const gradeAlert = document.getElementById('alert-bolt-grade');
+      if (!ctx.bolt.isFlexplateApproved) {
+        gradeAlert.classList.remove('hidden');
+      } else {
+        gradeAlert.classList.add('hidden');
+      }
+
+      const depthLabel = document.getElementById('label-thread-depth');
+      const depthAlert = document.getElementById('alert-thread-depth');
+      depthLabel.textContent = `${ctx.threadDepth} mm (${ctx.threadRatio.toFixed(2)} × d)`;
+      if (ctx.threadStripRisk) {
+        depthLabel.className = 'font-mono font-bold text-rose-400';
+        depthAlert.classList.remove('hidden');
+        depthAlert.textContent = `⚠️ Kierteen korkkaamisriski! Vaatimus ≥ ${ctx.minRequiredDepth.toFixed(0)} mm (2,5 × d). Kierre korkkaa jo ${(ctx.maxSafeForceN / 1000).toFixed(1)} kN kohdalla!`;
+      } else {
+        depthLabel.className = 'font-mono font-bold text-emerald-400';
+        depthAlert.classList.add('hidden');
+      }
+
+      // Efficiency badge
+      const effBadge = document.getElementById('badge-efficiency');
+      effBadge.textContent = `Kitkahyötysuhde: ${ctx.effClampPct.toFixed(1).replace('.', ',')}%`;
+      if (ctx.lubeKey === 'greased') {
+        effBadge.className = 'text-[11px] font-mono font-bold text-amber-300 bg-amber-950/80 border border-amber-500/40 px-2 py-0.5 rounded';
+      } else if (ctx.lubeKey === 'rusty') {
+        effBadge.className = 'text-[11px] font-mono font-bold text-rose-300 bg-rose-950/80 border border-rose-500/40 px-2 py-0.5 rounded';
+      } else {
+        effBadge.className = 'text-[11px] font-mono font-bold text-emerald-300 bg-emerald-950/70 border border-emerald-500/30 px-2 py-0.5 rounded';
+      }
+
+      // Thread fault controls
+      const faultBox = document.getElementById('thread-fault-controls');
+      const svgFault = document.getElementById('svg-fault-marker');
+      if (ctx.hasThreadFault) {
+        faultBox.classList.remove('hidden');
+        svgFault.classList.remove('hidden');
+        document.getElementById('label-fault-torque').textContent = `${ctx.faultTorque} Nm`;
+        const actualTurns = Math.max(0, ctx.totalRequiredTurns - ctx.lostTurns);
+        document.getElementById('thread-turns-readout').textContent =
+          `Tavoite: ${ctx.totalRequiredTurns.toFixed(1)} kierr. → Haitta pysäyttää kohdassa ${actualTurns.toFixed(1)} kierr. (${ctx.lostTurns.toFixed(1)} kierr. = ${ctx.lostDegrees}° vajaaksi!)`;
+      } else {
+        faultBox.classList.add('hidden');
+        svgFault.classList.add('hidden');
+      }
+
+      // Air pressure readout
+      const airLabel = document.getElementById('label-air-pressure');
+      airLabel.textContent = `${ctx.airPressure.toFixed(1).replace('.', ',')} bar (${ctx.wrenchPowerPct}% teho)`;
+      airLabel.className = ctx.airPressure <= 5.2
+        ? 'font-mono font-bold text-rose-400'
+        : 'font-mono font-bold text-sky-400';
+
+      // Recompute current procedure state & free simulator
+      recalculateProcedurePhysics();
+      if (state.activeTab === 'simulator') {
+        updateFreeSimulator();
+      }
+    }
+
+    // =========================================================================
+    // 4. TAB 1: 6-STEP NISSAN / SCANIA PROCEDURE & FLYWHEEL TEST
+    // =========================================================================
+    function addLog(msg, tone = 'normal') {
+      const log = document.getElementById('procedure-log');
+      const div = document.createElement('div');
+      if (tone === 'warn') div.className = 'text-amber-300';
+      else if (tone === 'error') div.className = 'text-rose-400 font-bold';
+      else if (tone === 'ok') div.className = 'text-emerald-400';
+      else div.className = 'text-slate-300';
+      div.textContent = `> ${msg}`;
+      log.prepend(div);
+    }
+
+    function resetProcedure() {
+      state.completedSteps = [];
+      state.isBedded = false;
+      state.isLoosenedAfterBed = false;
+      state.currentTorque = 0;
+      state.addedAngle = 0;
+      state.effectiveAngle = 0;
+      state.lostAngle = 0;
+      state.clampingForceN = 0;
+      state.relaxationApplied = false;
+      state.snapped = false;
+
+      for (let i = 1; i <= 6; i++) {
+        const card = document.getElementById(`step-card-${i}`);
+        const chk = document.getElementById(`step-check-${i}`);
+        card.className = 'step-card p-3 rounded-xl border border-slate-700 bg-slate-950 hover:border-amber-500/70 text-left transition flex flex-col justify-between';
+        chk.textContent = '○';
+        chk.className = 'text-xs text-slate-600';
+      }
+
+      document.getElementById('load-test-result').classList.add('hidden');
+      document.getElementById('svg-upper-plate').classList.remove('animate-shake');
+      document.getElementById('console-live-indicator').classList.add('hidden');
+      document.getElementById('procedure-log').innerHTML =
+        '<div class="text-slate-500">&gt; Liitos nollattu (0 Nm). Valmis uuteen asennukseen.</div>';
+
+      recalculateProcedurePhysics();
+    }
+
+    function executeProcedureStep(stepNum) {
+      if (state.snapped) {
+        addLog('Pultti on jo poikki tai kierre korkannut! Nollaa liitos ennen jatkoa.', 'error');
+        return;
+      }
+
+      const ctx = getPhysicsContext();
+      state.relaxationApplied = false;
+      document.getElementById('load-test-result').classList.add('hidden');
+      document.getElementById('svg-upper-plate').classList.remove('animate-shake');
+
+      if (!state.completedSteps.includes(stepNum)) {
+        state.completedSteps.push(stepNum);
+      }
+
+      // Mark step UI
+      const card = document.getElementById(`step-card-${stepNum}`);
+      const chk = document.getElementById(`step-check-${stepNum}`);
+      card.className = 'step-card p-3 rounded-xl border border-emerald-500/70 bg-emerald-950/30 text-left transition flex flex-col justify-between';
+      chk.textContent = '✓';
+      chk.className = 'text-xs font-bold text-emerald-400';
+
+      if (stepNum === 1) {
+        state.currentTorque = ctx.bolt.procSnugNm;
+        state.addedAngle = 0;
+        if (ctx.hasThreadFault && ctx.faultTorque >= ctx.bolt.procSnugNm) {
+          addLog(`Vaihe 1 (${ctx.bolt.procSnugNm} Nm): HÄIRIÖ! Kierteen vastus (${ctx.faultTorque} Nm) pysäytti avaimen ennen kannan kosketusta!`, 'error');
+        } else {
+          addLog(`Vaihe 1 (${ctx.bolt.procSnugNm} Nm): Esikiristys suoritettu. Kanta koskettaa vastinpintaa.`, 'ok');
+        }
+      } else if (stepNum === 2) {
+        state.currentTorque = ctx.bolt.procBedNm;
+        state.addedAngle = 0;
+        state.isBedded = true;
+        if (ctx.hasThreadFault && ctx.faultTorque >= ctx.bolt.procBedNm) {
+          addLog(`Vaihe 2 (${ctx.bolt.procBedNm} Nm): Kierteen vika (${ctx.faultTorque} Nm) esti vastinpintojen kunnollisen muokkautumisen!`, 'error');
+        } else {
+          addLog(`Vaihe 2 (${ctx.bolt.procBedNm} Nm): Vastinpinnat puristettu mekaanisiksi vastinpareiksi (mikrokarheus tasoitettu).`, 'ok');
+        }
+      } else if (stepNum === 3) {
+        state.currentTorque = 0;
+        state.addedAngle = 0;
+        if (state.isBedded) {
+          state.isLoosenedAfterBed = true;
+          addLog('Vaihe 3 (0 Nm): Pultti avattu täysin löysälle. Kiertymisjännitykset vapautettu, vastinparit valmiina.', 'ok');
+        } else {
+          addLog(`Vaihe 3 (0 Nm): Pultti avattu löysälle (huom: ${ctx.bolt.procBedNm} Nm muokkauskiristys jäi tekemättä!).`, 'warn');
+        }
+      } else if (stepNum === 4) {
+        state.currentTorque = ctx.bolt.procSnugNm;
+        state.addedAngle = 0;
+        if (!state.isLoosenedAfterBed) {
+          addLog(`Vaihe 4 (${ctx.bolt.procSnugNm} Nm): Lähtömomentti asetettu, mutta vastinpintojen muokkaus (Vaiheet 2–3) ohitettiin!`, 'warn');
+        } else {
+          addLog(`Vaihe 4 (${ctx.bolt.procSnugNm} Nm): Uusi puhdas lähtömomentti asetettu muokatuille vastinpinnoille.`, 'ok');
+        }
+      } else if (stepNum === 5) {
+        if (state.currentTorque < ctx.bolt.procSnugNm && state.addedAngle === 0) {
+          state.currentTorque = ctx.bolt.procSnugNm;
+        }
+        state.addedAngle = 90;
+        addLog('Vaihe 5 (+90°): 1. kulmakiristys suoritettu — kannanaluskitka murrettu, pultti venyy kimmoalueella.', 'ok');
+      } else if (stepNum === 6) {
+        if (state.currentTorque < ctx.bolt.procSnugNm && state.addedAngle === 0) {
+          state.currentTorque = ctx.bolt.procSnugNm;
+        }
+        state.addedAngle = state.addedAngle >= 90 ? 180 : 90;
+        addLog(`Vaihe 6 (+90°): 2. kulmakiristys suoritettu (kokonaiskulma ${state.addedAngle}°) — lukitus myötöalueelle.`, 'ok');
+      }
+
+      recalculateProcedurePhysics();
+    }
+
+    function recalculateProcedurePhysics() {
+      const ctx = getPhysicsContext();
+      // Exact physical formula: F_v (N) = (M / r_eff) * eff * headFactor, where r_eff = 0.0002 * d
+      const rEff = 0.0002 * ctx.bolt.d;
+
+      // DIRECT TORQUE MODE CALCULATION
+      if (state.loadTestMode === 'direct_torque') {
+        const directTorque = parseFloat(document.getElementById('slider-direct-torque').value);
+
+        let netTorque = directTorque;
+        let lostDeg = 0;
+        if (ctx.hasThreadFault) {
+          netTorque = Math.max(0, directTorque - ctx.faultTorque);
+          lostDeg = ctx.lostDegrees;
+        }
+
+        const rawClampN = (netTorque / rEff) * (ctx.baseClampPct / 100) * ctx.headFactor;
+        const yieldRatio = ctx.bolt.fy > 0 ? (rawClampN / ctx.bolt.fy) : 0;
+        const rawYieldPct = Math.round(yieldRatio * 100);
+
+        // Update Direct Torque side-by-side comparison box
+        const dtEffEl = document.getElementById('dt-comp-efficiency');
+        const dtYieldEl = document.getElementById('dt-comp-yield');
+        if (dtEffEl && dtYieldEl) {
+          const headNote = Number(state.headSize) === 16 ? ' • 16 mm kuusiokolokanta +8%' : ' • 17 mm kuusiokanta vakio';
+          dtEffEl.textContent = `${ctx.baseClampPct} % (${ctx.lube.label}${headNote})`;
+          dtYieldEl.textContent = `${rawYieldPct} % myötörajasta`;
+          if (rawYieldPct > 105) {
+            dtYieldEl.className = 'text-sm font-extrabold text-rose-400 mt-0.5';
+          } else if (rawYieldPct >= 70 && rawYieldPct <= 95) {
+            dtYieldEl.className = 'text-sm font-extrabold text-emerald-400 mt-0.5';
+          } else {
+            dtYieldEl.className = 'text-sm font-extrabold text-amber-400 mt-0.5';
+          }
+        }
+
+        state.effectiveAngle = 0;
+        state.lostAngle = lostDeg;
+        state.snapped = false;
+        state.rawForceN = rawClampN;
+
+        // Fracture occurs ONLY when exceeding ultimate tensile strength F_m (Rm) or stripped thread limit
+        const fractureLimitN = Math.min(ctx.bolt.fm, ctx.threadStripRisk ? ctx.maxSafeForceN * 1.111 : ctx.bolt.fm);
+        if (rawClampN > fractureLimitN) {
+          state.snapped = true;
+          state.clampingForceN = 0;
+        } else if (rawYieldPct > 105) {
+          // Plastic over-tightening (106% up to Rm): bolt stretches permanently / necks down
+          state.clampingForceN = rawClampN * 0.62;
+        } else {
+          state.clampingForceN = rawClampN;
+        }
+
+        renderProcedureTelemetry(ctx);
+        return;
+      }
+
+      // 6-STEP PROCEDURE MODE CALCULATION
+      let effectiveTorque = state.currentTorque;
+      if (state.currentTorque > 0) {
+        effectiveTorque = state.currentTorque * (ctx.wrenchPowerPct / 100);
+        if (ctx.hasThreadFault) {
+          effectiveTorque = Math.max(0, effectiveTorque - ctx.faultTorque);
+        }
+      }
+
+      // Clamping force from initial torque phase
+      const fTorqueN = (effectiveTorque / rEff) * (ctx.baseClampPct / 100) * ctx.headFactor;
+
+      // Angle tightening contribution
+      const degToYield = state.stiffness === 'hard' ? 165 : 640;
+      const lostDeg = (state.addedAngle > 0 && ctx.hasThreadFault) ? ctx.lostDegrees : 0;
+      const effDeg = Math.max(0, state.addedAngle - lostDeg);
+
+      state.effectiveAngle = effDeg;
+      state.lostAngle = lostDeg;
+
+      let fAngleN = 0;
+      if (effDeg > 0) {
+        const remainingToYield = Math.max(0, ctx.bolt.fy - fTorqueN);
+        if (effDeg <= degToYield) {
+          // Elastic region (Kimmoalue)
+          fAngleN = remainingToYield * (effDeg / degToYield);
+        } else {
+          // Controlled yield plateau (Myötöalue)
+          const excessDeg = effDeg - degToYield;
+          fAngleN = remainingToYield * (1 + Math.min(0.05, (excessDeg / degToYield) * 0.05));
+        }
+      }
+
+      let totalClampN = fTorqueN + fAngleN;
+
+      // Embedding relaxation loss (-28%) if load test ran without steps 2 -> 3 (80 Nm -> 0 Nm)
+      if (state.relaxationApplied && !state.isLoosenedAfterBed) {
+        totalClampN *= 0.72;
+      }
+
+      // Check fracture or thread stripping ONLY when exceeding ultimate tensile strength F_m (Rm)
+      const fractureThresholdN = Math.min(ctx.bolt.fm, ctx.threadStripRisk ? ctx.maxSafeForceN * 1.111 : ctx.bolt.fm);
+      const overAngleFracture = effDeg > degToYield * 2.35;
+      if (totalClampN > fractureThresholdN || overAngleFracture) {
+        state.snapped = true;
+        state.rawForceN = totalClampN;
+        totalClampN = 0;
+        addLog(
+          ctx.threadStripRisk
+            ? 'VAURIO! Kierre korkkasi kesken kiristyksen (kierrepituus < 2,5 × d)!'
+            : 'VAURIO! Pultti katkesi — murtolujuus R_m (F_m) ylitettiin!',
+          'error'
+        );
+      } else {
+        state.rawForceN = totalClampN;
+      }
+
+      state.clampingForceN = totalClampN;
+      renderProcedureTelemetry(ctx);
+    }
+
+    function getLoadBarClassification(forceN, bolt, isSnapped, isThreadStripped) {
+      const pct = bolt.fy > 0 ? Math.round((forceN / bolt.fy) * 100) : 0;
+      const fracPct = bolt.fractureRatioPct;
+
+      if (isSnapped || pct > fracPct) {
+        return {
+          pct,
+          zoneText: isThreadStripped ? 'KIERRE KORKKASI (Pituus < 2,5 × d)' : 'PULTI POIKKI (Murtolujuus Rm ylitetty!)',
+          condText: 'Pultin tila: POIKKI',
+          condClass: 'px-2 py-0.5 rounded bg-rose-950 text-rose-200 border border-rose-500 font-bold',
+          barClass: 'h-full rounded-full bg-rose-600 transition-all duration-300',
+          barWidth: 100,
+          status: 'broken'
+        };
+      }
+      if (pct >= 106) {
+        return {
+          pct,
+          zoneText: 'Plastinen ylikiristys (Pultti venyy pysyvästi / niskautuu)',
+          condText: 'Pultin tila: VENYNYT',
+          condClass: 'px-2 py-0.5 rounded bg-orange-950 text-orange-300 border border-orange-500/60 font-bold',
+          barClass: 'h-full rounded-full bg-orange-500 transition-all duration-300',
+          barWidth: Math.min(98, (pct / fracPct) * 100),
+          status: 'stretched'
+        };
+      }
+      if (pct >= 96) {
+        return {
+          pct,
+          zoneText: 'Hallittu myötöalue (Korkea jännitys, ei vielä poikki)',
+          condText: 'Pultin tila: EHJÄ (Myötöalue)',
+          condClass: 'px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500/50 font-bold',
+          barClass: 'h-full rounded-full bg-amber-400 transition-all duration-300',
+          barWidth: Math.min(92, (pct / fracPct) * 100),
+          status: 'yield_ok'
+        };
+      }
+      if (pct >= 70) {
+        return {
+          pct,
+          zoneText: 'Optimaalinen esikiristys (Kimmoalue, pultti kestää)',
+          condText: 'Pultin tila: EHJÄ',
+          condClass: 'px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/50 font-bold',
+          barClass: 'h-full rounded-full bg-emerald-500 transition-all duration-300',
+          barWidth: Math.min(84, (pct / fracPct) * 100),
+          status: 'optimal'
+        };
+      }
+      return {
+        pct,
+        zoneText: 'Alikiristys (Puristusvoima riittämätön)',
+        condText: 'Pultin tila: EHJÄ',
+        condClass: 'px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-sky-500/30 font-bold',
+        barClass: 'h-full rounded-full bg-sky-500 transition-all duration-300',
+        barWidth: Math.max(0, (pct / fracPct) * 100),
+        status: 'under'
+      };
+    }
+
+    function renderProcedureTelemetry(ctx) {
+      const fN = state.clampingForceN;
+      const evalForceN = state.snapped ? Math.max(state.rawForceN || 0, ctx.bolt.fm * 1.02) : (state.rawForceN || fN);
+      const fKn = fN / 1000;
+      const fKg = fN / 9.81;
+      const cls = getLoadBarClassification(evalForceN, ctx.bolt, state.snapped, ctx.threadStripRisk);
+      const yieldPct = cls.pct;
+      const safetyFactor = ctx.bolt.flywheelReqN > 0 ? (fN / ctx.bolt.flywheelReqN) : 0;
+
+      document.getElementById('metric-clamp-force').textContent = `${fKn.toFixed(1).replace('.', ',')} kN`;
+      document.getElementById('metric-clamp-kg').textContent = `≈ ${Math.round(fKg).toLocaleString('fi-FI')} kg puristusta`;
+
+      const yieldEl = document.getElementById('metric-yield-pct');
+      yieldEl.textContent = cls.status === 'broken' ? `POIKKI (${yieldPct}%)` : `${yieldPct} %`;
+      if (cls.status === 'broken') yieldEl.className = 'text-xl sm:text-2xl font-mono font-extrabold text-rose-500 mt-0.5';
+      else if (cls.status === 'optimal') yieldEl.className = 'text-xl sm:text-2xl font-mono font-extrabold text-emerald-400 mt-0.5';
+      else if (cls.status === 'yield_ok') yieldEl.className = 'text-xl sm:text-2xl font-mono font-extrabold text-amber-400 mt-0.5';
+      else if (cls.status === 'stretched') yieldEl.className = 'text-xl sm:text-2xl font-mono font-extrabold text-orange-400 mt-0.5';
+      else yieldEl.className = 'text-xl sm:text-2xl font-mono font-extrabold text-sky-400 mt-0.5';
+
+      document.getElementById('metric-eff-angle').textContent = `${state.effectiveAngle}°`;
+      const lostEl = document.getElementById('metric-lost-angle');
+      if (lostEl) {
+        lostEl.textContent = `Hukkakulma: ${state.lostAngle}°`;
+        lostEl.className = state.lostAngle > 0 ? 'text-[11px] font-mono text-rose-400 font-bold' : 'text-[11px] font-mono text-slate-400';
+      }
+
+      const sfEl = document.getElementById('metric-safety-factor');
+      if (sfEl) {
+        sfEl.textContent = `${safetyFactor.toFixed(2).replace('.', ',')} ×`;
+        sfEl.className = safetyFactor >= 1.25
+          ? 'text-lg sm:text-xl font-mono font-bold text-emerald-400 mt-0.5'
+          : 'text-lg sm:text-xl font-mono font-bold text-rose-400 mt-0.5';
+      }
+
+      // Progress bar & detailed zone/force legend
+      const bar = document.getElementById('bar-clamp-progress');
+      bar.style.width = `${cls.barWidth}%`;
+      bar.className = cls.barClass;
+
+      document.getElementById('bar-zone-label').textContent = cls.zoneText;
+      const condEl = document.getElementById('bar-bolt-condition');
+      condEl.textContent = cls.condText;
+      condEl.className = cls.condClass;
+
+      document.getElementById('bar-force-legend').innerHTML = `
+        <span>F_v: <strong>${Math.round(fN).toLocaleString('fi-FI')} N</strong> (${Math.round(fKg).toLocaleString('fi-FI')} kg)</span>
+        <span>Myötö F_y (100%): <strong>${ctx.bolt.fy.toLocaleString('fi-FI')} N</strong></span>
+        <span>Murto F_m (${ctx.bolt.fractureRatioPct.toString().replace('.', ',')}%): <strong>${ctx.bolt.fm.toLocaleString('fi-FI')} N</strong></span>
+      `;
+
+      // Bedding status text & SVG updates
+      const bedText = document.getElementById('bedding-status-text');
+      const roughPath = document.querySelector('#svg-roughness-layer path');
+      const roughLabel = document.getElementById('svg-roughness-label');
+      if (state.isLoosenedAfterBed) {
+        bedText.textContent = 'Muokattu vastinpariksi & vapautettu (0% asettumishäviö)';
+        bedText.className = 'font-semibold text-emerald-400';
+        roughPath.setAttribute('d', 'M 70 113 L 150 113 M 210 113 L 290 113');
+        roughPath.setAttribute('stroke', '#10b981');
+        roughLabel.textContent = 'Vastinpinnat tasoittuneet';
+        roughLabel.setAttribute('fill', '#34d399');
+      } else if (state.isBedded) {
+        bedText.textContent = 'Esipuristettu 80 Nm — vaatii vielä täyden löysäyksen (Vaihe 3)!';
+        bedText.className = 'font-semibold text-sky-400';
+        roughPath.setAttribute('d', 'M 70 113 L 150 113 M 210 113 L 290 113');
+        roughPath.setAttribute('stroke', '#38bdf8');
+        roughLabel.textContent = 'Puristettu (kiertymisjännitys päällä)';
+        roughLabel.setAttribute('fill', '#7dd3fc');
+      } else {
+        bedText.textContent = 'Muokkaamaton (Asettumisriski -28% kuormituksessa)';
+        bedText.className = 'font-semibold text-amber-400';
+        roughPath.setAttribute('d', 'M 70 113 L 80 110 L 90 113 L 100 110 L 110 113 L 120 110 L 130 113 L 140 110 L 150 113 M 210 113 L 220 110 L 230 113 L 240 110 L 250 113 L 260 110 L 270 113 L 280 110 L 290 113');
+        roughPath.setAttribute('stroke', '#f59e0b');
+        roughLabel.textContent = 'Mikrokarheus (ei muokattu)';
+        roughLabel.setAttribute('fill', '#fbbf24');
+      }
+
+      // SVG Bolt visual position, stretch & color
+      const boltGroup = document.getElementById('svg-bolt-group');
+      const boltShank = document.getElementById('svg-bolt-shank');
+      const boltHead = document.getElementById('svg-bolt-head');
+      const clampArrows = document.getElementById('svg-clamp-arrows');
+      const statusPill = document.getElementById('svg-status-pill');
+      const upperPlate = document.getElementById('svg-upper-plate');
+
+      if (state.snapped) {
+        boltGroup.setAttribute('transform', 'translate(0, -18)');
+        boltShank.setAttribute('fill', '#e11d48');
+        boltHead.setAttribute('fill', '#e11d48');
+        clampArrows.setAttribute('opacity', '0');
+        statusPill.textContent = 'VAURIO: PULTI POIKKI / KORKANNUT';
+        statusPill.className = 'px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-rose-950 text-rose-300 border border-rose-500/50';
+      } else if (fN === 0) {
+        boltGroup.setAttribute('transform', 'translate(0, -12)');
+        boltShank.setAttribute('fill', '#94a3b8');
+        boltHead.setAttribute('fill', '#94a3b8');
+        clampArrows.setAttribute('opacity', '0.1');
+        upperPlate.setAttribute('transform', 'translate(0, 0)');
+        statusPill.textContent = 'LEPOTILA (0 Nm)';
+        statusPill.className = 'px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-slate-800 text-slate-300';
+      } else {
+        // Seated head (y = 0) and slight plate compression
+        boltGroup.setAttribute('transform', 'translate(0, 0)');
+        upperPlate.setAttribute('transform', 'translate(0, 1.5)');
+        const arrowOpacity = Math.min(1, 0.25 + (yieldPct / 100) * 0.75);
+        clampArrows.setAttribute('opacity', arrowOpacity.toFixed(2));
+
+        if (yieldPct >= 82) {
+          boltShank.setAttribute('fill', '#10b981');
+          boltHead.setAttribute('fill', '#34d399');
+          statusPill.textContent = `LUKITTU (${yieldPct}% F_y)`;
+          statusPill.className = 'px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40';
+        } else {
+          boltShank.setAttribute('fill', '#f59e0b');
+          boltHead.setAttribute('fill', '#fbbf24');
+          statusPill.textContent = `ESIKIRISTETTY (${yieldPct}% F_y)`;
+          statusPill.className = 'px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-950 text-amber-300 border border-amber-500/40';
+        }
+      }
+    }
+
+    function runFlywheelLoadTest() {
+      const ctx = getPhysicsContext();
+      const resultBox = document.getElementById('load-test-result');
+      const upperPlate = document.getElementById('svg-upper-plate');
+      const consoleInd = document.getElementById('console-live-indicator');
+      const consoleLed = document.getElementById('console-led');
+      const consoleLabel = document.getElementById('console-status-label');
+      resultBox.classList.remove('hidden');
+      consoleInd.classList.remove('hidden');
+      selectBenchHotspot(3);
+
+      // 0. CHECK MINIMUM STRENGTH GRADE >= 10.9 FOR FLEXPLATE / FLYWHEEL
+      if (!ctx.bolt.isFlexplateApproved) {
+        upperPlate.classList.add('animate-shake');
+        consoleInd.className = 'absolute bottom-2 left-2 right-2 bg-rose-950/95 border border-rose-500 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono backdrop-blur-sm z-20';
+        consoleLed.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+        consoleLabel.textContent = 'HÄLYTYS • LUJUUSLUOKKA 8.8 KIELLETTY!';
+        resultBox.className = 'mt-4 rounded-xl p-4 border text-sm bg-rose-950/85 border-rose-500 text-rose-200';
+        resultBox.innerHTML = `
+          <div class="font-extrabold text-base text-rose-300 mb-1">🚨 LUJUUSLUOKKAVIRHE: Vetolevyn pulttien lujuusluokan on oltava vähintään 10.9 (8.8 myötää ja irtoaa sykkivässä vääntökuormassa)!</div>
+          <p class="text-xs leading-relaxed">
+            Valittu <strong>${ctx.bolt.name}</strong> (myötöraja R_p0,2 = 640 N/mm², F_y = 32 154 N ≈ 3200 kg) on tarkoitettu vain kevyisiin apulaiteliitoksiin. Vaihda vasemmalta vetolevyn / vauhtipyörän pultiksi vähintään <strong>M12 10.9</strong>, <strong>M14 10.9</strong> tai <strong>M16 12.9</strong>.
+          </p>`;
+        addLog('KUORMITUSTESTI ESTETTY / EPÄONNISTUI: Vetolevyn pultin lujuusluokka 8.8 ei kestä — vaaditaan vähintään 10.9!', 'error');
+        return;
+      }
+
+      // =====================================================================
+      // BRANCH A: DIRECT TORQUE LOAD TEST (RAAKA MOMENTTIKIRISTYS)
+      // =====================================================================
+      if (state.loadTestMode === 'direct_torque') {
+        const directTorque = parseFloat(document.getElementById('slider-direct-torque').value);
+        const rEff = 0.0002 * ctx.bolt.d;
+        const netTorque = ctx.hasThreadFault ? Math.max(0, directTorque - ctx.faultTorque) : directTorque;
+        const rawClampN = (netTorque / rEff) * (ctx.baseClampPct / 100) * ctx.headFactor;
+        const rawYieldPct = Math.round((rawClampN / ctx.bolt.fy) * 100);
+
+        // 1. Check thread fault
+        if (ctx.hasThreadFault && ctx.faultTorque >= directTorque * 0.5) {
+          upperPlate.classList.add('animate-shake');
+          consoleInd.className = 'absolute bottom-2 left-2 right-2 bg-rose-950/95 border border-rose-500 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono backdrop-blur-sm z-20';
+          consoleLed.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+          consoleLabel.textContent = 'HÄLYTYS • KIERTEEN HAITTA!';
+          resultBox.className = 'mt-4 rounded-xl p-4 border text-sm bg-rose-950/80 border-rose-500/70 text-rose-200';
+          resultBox.innerHTML = `
+            <div class="font-extrabold text-base text-rose-300 mb-1">🚨 VAUHTIPYÖRÄ IRTOAA (Kierteen haitta pysäytti kiristyksen)!</div>
+            <p class="text-xs leading-relaxed">
+              Kierteen vastusmomentti (<strong>${ctx.faultTorque} Nm</strong>) söi suuren osan momenttiavaimen lukemasta (${directTorque} Nm) ennen kuin kanta puristi laippaa kunnolla. Puhdista kierre ja laske vapaat kierrokset pohjaan.
+            </p>`;
+          addLog(`SUORA MOMENTTITESTI: Kierteen haitta (${ctx.faultTorque} Nm) vei puristusvoiman — vauhtipyörä irtoaa!`, 'error');
+          return;
+        }
+
+        // 2. Check thread engagement rule >= 2.5 x d
+        if (ctx.threadStripRisk) {
+          upperPlate.classList.add('animate-shake');
+          consoleInd.className = 'absolute bottom-2 left-2 right-2 bg-rose-950/95 border border-rose-500 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono backdrop-blur-sm z-20';
+          consoleLed.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+          consoleLabel.textContent = 'HÄLYTYS • KIERRE KORKKAA!';
+          resultBox.className = 'mt-4 rounded-xl p-4 border text-sm bg-rose-950/80 border-rose-500/70 text-rose-200';
+          resultBox.innerHTML = `
+            <div class="font-extrabold text-base text-rose-300 mb-1">🚨 VAUHTIPYÖRÄ IRTOAA (Kierre korkkaa kuormituksessa)!</div>
+            <p class="text-xs leading-relaxed">
+              Kierrepituus sisässä on vain <strong>${ctx.threadDepth} mm</strong> (&lt; 2,5 × d = ${ctx.minRequiredDepth.toFixed(0)} mm). Kierre ei kestä täyttä esikiristysvoimaa.
+            </p>`;
+          addLog(`SUORA MOMENTTITESTI: Kierrepituus ${ctx.threadDepth} mm (< 2,5 × d) — kierre korkkaa!`, 'error');
+          return;
+        }
+
+        // 3. Over-tightening / Yield Exceeded (> 95% Fy or snapped)
+        if (state.snapped || rawYieldPct > 95) {
+          upperPlate.classList.add('animate-shake');
+          consoleInd.className = 'absolute bottom-2 left-2 right-2 bg-rose-950/95 border border-rose-500 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono backdrop-blur-sm z-20';
+          consoleLed.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+          consoleLabel.textContent = 'HÄLYTYS • YLIKIRISTYS!';
+          resultBox.className = 'mt-4 rounded-xl p-4 border text-sm bg-rose-950/80 border-rose-500/70 text-rose-200';
+          const overMsg = state.snapped
+            ? `PULTI POIKKI! Murtolujuus R_m (${ctx.bolt.fm.toLocaleString('fi-FI')} N = ${ctx.bolt.fractureRatioPct.toString().replace('.', ',')} % myötörajasta) ylitettiin!`
+            : `Pultti venyi plastisesti yli myötörajan (${rawYieldPct} % F_y) ja menetti jousivoimansa!`;
+          resultBox.innerHTML = `
+            <div class="font-extrabold text-base text-rose-300 mb-1">🚨 VAUHTIPYÖRÄ IRTOAA (Ylikiristys — ${overMsg})</div>
+            <p class="text-xs leading-relaxed">
+              <strong>${ctx.effClampPct.toFixed(1)} % hyötysuhde</strong> tuotti ${directTorque} Nm momentilla liiallisen voiman (<strong>${Math.round(rawClampN).toLocaleString('fi-FI')} N</strong>, <strong>${rawYieldPct} %</strong> myötörajasta). Pienennä kiristysmomenttia voidellulle pultille.
+            </p>`;
+          addLog(`SUORA MOMENTTITESTI: Ylikiristys (${rawYieldPct}% F_y) — ${overMsg}`, 'error');
+          return;
+        }
+
+        // 4. Under-tightening (< 70% Fy)
+        if (rawYieldPct < 70) {
+          upperPlate.classList.add('animate-shake');
+          consoleInd.className = 'absolute bottom-2 left-2 right-2 bg-rose-950/95 border border-rose-500 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono backdrop-blur-sm z-20';
+          consoleLed.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+          consoleLabel.textContent = 'HÄLYTYS • ALIKIRISTYS!';
+          resultBox.className = 'mt-4 rounded-xl p-4 border text-sm bg-rose-950/80 border-rose-500/70 text-rose-200';
+          resultBox.innerHTML = `
+            <div class="font-extrabold text-base text-rose-300 mb-1">🚨 VAUHTIPYÖRÄ IRTOAA (Alikiristys)!</div>
+            <p class="text-xs leading-relaxed">
+              Tilassa <em>${ctx.lube.label}</em> vain <strong>${ctx.effClampPct.toFixed(1)} %</strong> momentista (${directTorque} Nm) muuttui puristusvoimaksi (<strong>${(rawClampN / 1000).toFixed(1)} kN</strong>, vain <strong>${rawYieldPct} %</strong> myötörajasta, vaatimus ≥ 70 %). Lepokitka ei riitä pitämään vauhtipyörää paikallaan!
+            </p>`;
+          addLog(`SUORA MOMENTTITESTI: Alikiristys (${rawYieldPct}% F_y, hyötysuhde ${ctx.effClampPct.toFixed(1)}%) — vauhtipyörä irtoaa!`, 'error');
+          return;
+        }
+
+        // 5. PASS: Properly lubricated & sized torque (70% - 95% Fy)
+        upperPlate.classList.remove('animate-shake');
+        consoleInd.className = 'absolute bottom-2 left-2 right-2 bg-slate-950/90 border border-emerald-500/70 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono backdrop-blur-sm z-20';
+        consoleLed.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping';
+        consoleLabel.textContent = 'IGN ON • KUORMITUS 1850 rpm OK';
+        resultBox.className = 'mt-4 rounded-xl p-4 border text-sm bg-emerald-950/70 border-emerald-500/60 text-emerald-200';
+        resultBox.innerHTML = `
+          <div class="font-extrabold text-base text-emerald-300 mb-1">✅ VAUHTIPYÖRÄ PYSYY KIINNI — Rasvaus (${ctx.effClampPct.toFixed(1)} % hyötysuhde) tuotti riittävän puristusvoiman ilman myötörajan ylitystä!</div>
+          <p class="text-xs leading-relaxed">
+            Momentti <strong>${directTorque} Nm</strong> tilassa <em>${ctx.lube.label}</em> tuotti puristusvoiman <strong>${(rawClampN / 1000).toFixed(1)} kN</strong> (<strong>${rawYieldPct} %</strong> myötörajasta, turvallinen pitoalue 70–95 %). Suurempi puristusvoima nostaa suoraan liitospintojen lepokitkaa (F_kitka = μ × F_v), kunhan rasvaa ei pääse kitkapintojen väliin.
+          </p>
+          <p class="text-[11px] text-emerald-300/90 mt-1.5 font-mono">
+            💡 Huomio: Vaikka oikein mitoitettu rasvaus + momentti pitää liitoksen kiinni, 6-vaiheinen proseduuri (vastinpintojen muokkaus 80 Nm → 0 Nm + 2× kulma) on silti varmin tapa poistaa pintakarheuden asettumispainuma.
+          </p>`;
+        addLog(`SUORA MOMENTTITESTI LÄPÄISTY: ${ctx.lube.label} (${ctx.effClampPct.toFixed(1)}%) + ${directTorque} Nm → ${rawYieldPct}% F_y. Vauhtipyörä pysyy kiinni!`, 'ok');
+        return;
+      }
+
+      // =====================================================================
+      // BRANCH B: 6-STEP PROCEDURE LOAD TEST
+      // =====================================================================
+      if (state.snapped) {
+        resultBox.className = 'mt-4 rounded-xl p-4 border text-sm bg-rose-950/70 border-rose-500/60 text-rose-200';
+        resultBox.innerHTML = `<strong>❌ TESTI EPÄONNISTUI:</strong> Pultti tai kierre on jo vaurioitunut asennusvaiheessa. Vauhtipyörän ja hydrostaattipumpun kytkentälaippa ei pysy kiinni.`;
+        upperPlate.classList.add('animate-shake');
+        consoleInd.className = 'absolute bottom-2 left-2 right-2 bg-rose-950/95 border border-rose-500 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono backdrop-blur-sm z-20';
+        consoleLed.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+        consoleLabel.textContent = 'HÄTÄSEIS • LIITOSVAURIO';
+        return;
+      }
+
+      // Apply embedding relaxation if steps 2 -> 3 (80 Nm -> 0 Nm) were NOT completed
+      if (!state.isLoosenedAfterBed && state.clampingForceN > 0) {
+        state.relaxationApplied = true;
+        recalculateProcedurePhysics();
+        addLog('KUORMITUSTESTI: Vastinpintoja ei muokattu & vapautettu! Mikrokarheus painui kasaan → puristusvoima putosi -28%!', 'warn');
+      }
+
+      const safetyFactor = ctx.bolt.flywheelReqN > 0 ? (state.clampingForceN / ctx.bolt.flywheelReqN) : 0;
+
+      if (safetyFactor >= 1.25) {
+        upperPlate.classList.remove('animate-shake');
+        consoleInd.className = 'absolute bottom-2 left-2 right-2 bg-slate-950/90 border border-emerald-500/70 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono backdrop-blur-sm z-20';
+        consoleLed.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping';
+        consoleLabel.textContent = 'IGN ON • KUORMITUS 1850 rpm OK';
+        resultBox.className = 'mt-4 rounded-xl p-4 border text-sm bg-emerald-950/70 border-emerald-500/60 text-emerald-200';
+        resultBox.innerHTML = `
+          <div class="font-extrabold text-base text-emerald-300 mb-1">✅ NOLLAVIRHE-SERTIFIOINTI: Vauhtipyörä ja ajopumpun kytkentälaippa pysyvät lukittuina!</div>
+          <p class="text-xs leading-relaxed">
+            Puristusvoima <strong>${(state.clampingForceN / 1000).toFixed(1)} kN</strong> (pitokerroin <strong>${safetyFactor.toFixed(2)}×</strong> ≥ 1,25×) ylittää dieselmoottorin ja hydrostaattisen ajovoimansiirron sykkivän vääntökuorman.
+            Vastinpinnat muokattiin vastinpareiksi ja 2-vaiheinen kulmakiristys lukitsi jännityksen vakaasti myötöalueelle.
+          </p>`;
+        addLog(`KUORMITUSTESTI LÄPÄISTY: Pitokerroin ${safetyFactor.toFixed(2)}×. Voimansiirtoliitos on täysin vakaa.`, 'ok');
+      } else {
+        upperPlate.classList.add('animate-shake');
+        consoleInd.className = 'absolute bottom-2 left-2 right-2 bg-rose-950/95 border border-rose-500 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono backdrop-blur-sm z-20';
+        consoleLed.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+        consoleLabel.textContent = 'HÄLYTYS • LAIPPA LUISTAA!';
+        let reasons = [];
+        if (state.clampingForceN === 0) reasons.push('Liitosta ei ole kiristetty.');
+        if (!state.isLoosenedAfterBed && state.clampingForceN > 0) reasons.push('Vastinpintojen muokkaus ja löysäys (Vaiheet 2–3: 80 Nm → 0 Nm) ohitettiin, jolloin pintakarheuden painuminen söi 28 % puristusvoimasta.');
+        if (state.addedAngle < 180) reasons.push(`Tehollinen kulmakiristys jäi vajaaksi (${state.effectiveAngle}° / 180°) — toinen kulmakiristys puuttui tai kierre takerteli.`);
+        if (ctx.hasThreadFault) reasons.push(`Kierteen vika/haitta (${ctx.faultTorque} Nm) pysäytti momenttiavaimen ennenaikaisesti ja söi ${state.lostAngle}° kulmakiristyksestä.`);
+
+        resultBox.className = 'mt-4 rounded-xl p-4 border text-sm bg-rose-950/80 border-rose-500/70 text-rose-200';
+        resultBox.innerHTML = `
+          <div class="font-extrabold text-base text-rose-300 mb-1">🚨 KRIITTINEN VIKA: VAUHTIPYÖRÄ / KYTKENTÄLAIPPA IRTOAA!</div>
+          <p class="text-xs mb-2">
+            Todellinen puristusvoima jäi tasolle <strong>${(state.clampingForceN / 1000).toFixed(1)} kN</strong> (pitokerroin vain <strong>${safetyFactor.toFixed(2)}×</strong>, vaatimus ≥ 1,25×).
+          </p>
+          <ul class="list-disc list-inside text-xs space-y-1 text-rose-300">
+            ${reasons.map(r => `<li>${r}</li>`).join('')}
+          </ul>`;
+        addLog(`KUORMITUSTESTI HÄLYTYS: Vauhtipyörä / pumpun laippa liukuu! Pitokerroin vain ${safetyFactor.toFixed(2)}×.`, 'error');
+      }
+    }
+
+    // =========================================================================
+    // 5. TAB 2: FREE PHYSICS SIMULATOR & CANVAS CURVE (PAGE 13)
+    // =========================================================================
+    function setFreePreset(preset) {
+      const ctx = getPhysicsContext();
+      const { greasedRatedNm, dryRatedNm } = computeRatedTorques(ctx.bolt);
+      const freeSlider = document.getElementById('slider-free-torque');
+
+      if (preset === 'dry_ok') {
+        document.getElementById('select-lube').value = 'dry';
+        freeSlider.value = Math.min(Number(freeSlider.max), Math.max(Number(freeSlider.min), dryRatedNm));
+        document.getElementById('slider-free-angle').value = 0;
+      } else if (preset === 'greased_snap') {
+        document.getElementById('select-lube').value = 'greased';
+        freeSlider.value = Math.min(Number(freeSlider.max), Math.max(Number(freeSlider.min), dryRatedNm));
+        document.getElementById('slider-free-angle').value = 0;
+      }
+      updateSimulation();
+      updateFreeSimulator();
+    }
+
+    function updateFreeSimulator() {
+      const ctx = getPhysicsContext();
+      const torque = parseFloat(document.getElementById('slider-free-torque').value);
+      const addedDeg = parseFloat(document.getElementById('slider-free-angle').value);
+
+      document.getElementById('free-torque-val').textContent = `${torque} Nm`;
+      document.getElementById('free-angle-val').textContent = `${addedDeg}°`;
+
+      // Update empirical friction split bar
+      const headPct = ctx.lube.headPct;
+      const threadPct = ctx.lube.threadPct;
+      const clampPct = ctx.lube.clampPct;
+
+      document.getElementById('split-summary-label').textContent = `${headPct}% / ${threadPct}% / ${clampPct}%`;
+      const bHead = document.getElementById('bar-split-head');
+      const bThread = document.getElementById('bar-split-thread');
+      const bClamp = document.getElementById('bar-split-clamp');
+      bHead.style.width = `${headPct}%`; bHead.textContent = `${headPct}%`;
+      bThread.style.width = `${threadPct}%`; bThread.textContent = `${threadPct}%`;
+      bClamp.style.width = `${clampPct}%`; bClamp.textContent = `${clampPct}%`;
+
+      document.getElementById('leg-head').textContent = `${headPct} %`;
+      document.getElementById('leg-thread').textContent = `${threadPct} %`;
+      document.getElementById('leg-clamp').textContent = `${clampPct} %`;
+
+      // Calculate clamping force with exact r_eff = 0.0002 * d formula
+      const rEff = 0.0002 * ctx.bolt.d;
+
+      let netTorque = torque;
+      if (ctx.hasThreadFault) {
+        netTorque = Math.max(0, torque - ctx.faultTorque);
+      }
+
+      const fTorqueN = (netTorque / rEff) * (ctx.baseClampPct / 100) * ctx.headFactor;
+
+      // Angle elongation
+      const lostDeg = (addedDeg > 0 && ctx.hasThreadFault) ? ctx.lostDegrees : 0;
+      const effDeg = Math.max(0, addedDeg - lostDeg);
+      const degToYield = state.stiffness === 'hard' ? 165 : 640;
+
+      let fAngleN = 0;
+      if (effDeg > 0) {
+        const rem = Math.max(0, ctx.bolt.fy - fTorqueN);
+        fAngleN = effDeg <= degToYield
+          ? rem * (effDeg / degToYield)
+          : rem * (1 + Math.min(0.05, ((effDeg - degToYield) / degToYield) * 0.05));
+      }
+
+      const totalN = fTorqueN + fAngleN;
+      const isStripped = ctx.threadStripRisk && totalN > ctx.maxSafeForceN * 1.111;
+      const isSnapped = totalN > ctx.bolt.fm || isStripped;
+      const effectiveHoldN = isSnapped ? 0 : (totalN > ctx.bolt.fy * 1.05 ? totalN * 0.62 : totalN);
+      const freeCls = getLoadBarClassification(totalN, ctx.bolt, isSnapped, isStripped);
+      const ratioPct = freeCls.pct;
+
+      // Compare against dry 10% baseline (17 mm hex head) at same torque
+      const dryBaselineN = (torque / rEff) * 0.10 * 1.00;
+      const vsDryPct = dryBaselineN > 0 ? Math.round(((totalN / dryBaselineN) - 1) * 100) : 0;
+
+      // Base joint stiffness angle (< 30 deg for hard vs up to 720 deg for soft)
+      const baseTurnAngle = state.stiffness === 'hard'
+        ? Math.min(28, Math.round((torque / ctx.bolt.sliderMaxNm) * 28))
+        : Math.min(720, Math.round((torque / ctx.bolt.sliderMaxNm) * 720));
+      const totalAngleDeg = baseTurnAngle + addedDeg;
+
+      document.getElementById('free-clamp-kn').textContent = `${(effectiveHoldN / 1000).toFixed(1).replace('.', ',')} kN`;
+      document.getElementById('free-clamp-kg').textContent = `≈ ${Math.round(effectiveHoldN / 9.81).toLocaleString('fi-FI')} kg`;
+
+      const ratioEl = document.getElementById('free-yield-ratio');
+      const stateEl = document.getElementById('free-bolt-state');
+      ratioEl.textContent = freeCls.status === 'broken' ? `POIKKI (${ratioPct}%)` : `${ratioPct} %`;
+
+      if (freeCls.status === 'broken') {
+        ratioEl.className = 'text-lg font-mono font-extrabold text-rose-500 mt-0.5';
+        stateEl.textContent = isStripped ? 'KIERRE KORKKASI!' : 'PULTI POIKKI (Rm ylitetty)!';
+        stateEl.className = 'text-[11px] font-mono font-bold text-rose-400';
+      } else if (freeCls.status === 'stretched') {
+        ratioEl.className = 'text-lg font-mono font-extrabold text-orange-400 mt-0.5';
+        stateEl.textContent = 'Plastinen ylikiristys';
+        stateEl.className = 'text-[11px] font-mono text-orange-300';
+      } else if (freeCls.status === 'yield_ok') {
+        ratioEl.className = 'text-lg font-mono font-extrabold text-amber-400 mt-0.5';
+        stateEl.textContent = 'Hallittu myötöalue';
+        stateEl.className = 'text-[11px] font-mono text-amber-300';
+      } else if (freeCls.status === 'optimal') {
+        ratioEl.className = 'text-lg font-mono font-extrabold text-emerald-400 mt-0.5';
+        stateEl.textContent = 'Optimaalinen (Kimmoalue)';
+        stateEl.className = 'text-[11px] font-mono text-emerald-300';
+      } else {
+        ratioEl.className = 'text-lg font-mono font-extrabold text-sky-400 mt-0.5';
+        stateEl.textContent = 'Alikiristys (< 70% F_y)';
+        stateEl.className = 'text-[11px] font-mono text-sky-300';
+      }
+
+      // Update Free Simulator Load & Fracture Gauge Bar
+      const freeBar = document.getElementById('free-bar-clamp-progress');
+      if (freeBar) {
+        freeBar.style.width = `${freeCls.barWidth}%`;
+        freeBar.className = freeCls.barClass;
+        document.getElementById('free-bar-zone-label').textContent = freeCls.zoneText;
+        const freeCondEl = document.getElementById('free-bar-bolt-condition');
+        freeCondEl.textContent = freeCls.condText;
+        freeCondEl.className = freeCls.condClass;
+        document.getElementById('free-bar-force-legend').innerHTML = `
+          <span>F_v: <strong>${Math.round(effectiveHoldN).toLocaleString('fi-FI')} N</strong> (${Math.round(effectiveHoldN / 9.81).toLocaleString('fi-FI')} kg)</span>
+          <span>Myötö F_y (100%): <strong>${ctx.bolt.fy.toLocaleString('fi-FI')} N</strong></span>
+          <span>Murto F_m (${ctx.bolt.fractureRatioPct.toString().replace('.', ',')}%): <strong>${ctx.bolt.fm.toLocaleString('fi-FI')} N</strong></span>
+        `;
+      }
+
+      document.getElementById('free-total-angle').textContent = `${totalAngleDeg}°`;
+      document.getElementById('free-stiffness-note').textContent = state.stiffness === 'hard' ? 'Kova liitos (< 30°)' : 'Pehmeä liitos (720°)';
+
+      const vsEl = document.getElementById('free-vs-dry');
+      vsEl.textContent = `${ctx.baseClampPct} %`;
+      vsEl.className = ctx.lubeKey === 'greased' ? 'text-lg font-mono font-extrabold text-amber-300 mt-0.5' : 'text-lg font-mono font-extrabold text-sky-400 mt-0.5';
+      const effCompSub = document.getElementById('free-eff-compare');
+      if (effCompSub) {
+        effCompSub.textContent = `${vsDryPct >= 0 ? '+' : ''}${vsDryPct} % voimaa vs. kuiva`;
+      }
+
+      // Update Free Simulator side-by-side comparison box
+      const freeCompEff = document.getElementById('free-comp-eff');
+      const freeCompYield = document.getElementById('free-comp-yield');
+      if (freeCompEff && freeCompYield) {
+        const headNote = Number(state.headSize) === 16 ? ' • 16 mm kuusiokolokanta +8%' : ' • 17 mm kuusiokanta vakio';
+        freeCompEff.textContent = `${ctx.baseClampPct} % (${ctx.lube.label}${headNote})`;
+        freeCompYield.textContent = `${ratioPct} % myötörajasta`;
+        if (ratioPct > 105) {
+          freeCompYield.className = 'text-sm font-extrabold text-rose-400 mt-0.5';
+        } else if (ratioPct >= 70 && ratioPct <= 95) {
+          freeCompYield.className = 'text-sm font-extrabold text-emerald-400 mt-0.5';
+        } else {
+          freeCompYield.className = 'text-sm font-extrabold text-amber-400 mt-0.5';
+        }
+      }
+
+      drawTorqueAngleCurve(ratioPct, totalAngleDeg);
+    }
+
+    function drawTorqueAngleCurve(currentRatioPct = 65, currentAngleDeg = 90) {
+      const canvas = document.getElementById('canvas-torque-curve');
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 44, padR = 20, padT = 22, padB = 32;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      // Grid & Axes
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + (plotH / 4) * i;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+      }
+
+      // Axes lines
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(padL, padT);
+      ctx.lineTo(padL, h - padB);
+      ctx.lineTo(w - padR, h - padB);
+      ctx.stroke();
+
+      // Labels
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px JetBrains Mono';
+      ctx.fillText('Momentti / F_v', 6, padT + 4);
+      ctx.fillText('Kiertokulma (°)', w - padR - 85, h - 8);
+
+      // Elastic vs Yield Zone divider
+      const xSnug = padL + plotW * (state.stiffness === 'hard' ? 0.14 : 0.45);
+      const xYieldStart = padL + plotW * 0.62;
+      const yYieldLevel = padT + plotH * 0.24;
+
+      // Shaded Yield Plateau Zone
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.08)';
+      ctx.fillRect(xYieldStart, padT, (w - padR) - xYieldStart, plotH);
+
+      // Dashed vertical boundary between Kimmoalue and Myötöalue
+      ctx.strokeStyle = '#475569';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(xYieldStart, padT);
+      ctx.lineTo(xYieldStart, h - padB);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Zone text labels (matching page 13 of user's notebook)
+      ctx.fillStyle = '#34d399';
+      ctx.font = 'bold 10px Inter';
+      ctx.fillText('Kimmoalue', (xSnug + xYieldStart) / 2 - 26, padT + 14);
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillText('Myötöalue', xYieldStart + 10, padT + 14);
+
+      // Characteristic Curve: seating toe -> linear elastic -> flat yield plateau -> drop at fracture
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(padL, h - padB);
+      // Seating curve
+      ctx.quadraticCurveTo(xSnug * 0.75, h - padB - 4, xSnug, h - padB - plotH * 0.14);
+      // Linear elastic rise (Kimmoalue)
+      ctx.lineTo(xYieldStart, yYieldLevel);
+      // Flat yield plateau (Myötöalue)
+      const xFracture = padL + plotW * 0.92;
+      ctx.lineTo(xFracture, yYieldLevel - 4);
+      // Fracture drop
+      ctx.lineTo(w - padR, h - padB - 10);
+      ctx.stroke();
+
+      // Current operating point marker
+      const normProgress = Math.min(1.18, Math.max(0, currentRatioPct / 100));
+      let dotX, dotY;
+      if (normProgress <= 0.15) {
+        const t = normProgress / 0.15;
+        dotX = padL + t * (xSnug - padL);
+        dotY = (h - padB) - t * (plotH * 0.14);
+      } else if (normProgress <= 0.95) {
+        const t = (normProgress - 0.15) / 0.80;
+        dotX = xSnug + t * (xYieldStart - xSnug);
+        dotY = (h - padB - plotH * 0.14) - t * ((h - padB - plotH * 0.14) - yYieldLevel);
+      } else {
+        const t = Math.min(1, (normProgress - 0.95) / 0.23);
+        dotX = xYieldStart + t * (xFracture - xYieldStart);
+        dotY = yYieldLevel - t * 4;
+      }
+
+      ctx.fillStyle = currentRatioPct > 115 ? '#f43f5e' : '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(dotX, dotY, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // =========================================================================
+    // 6. TAB 3: INDUSTRIAL TROUBLESHOOTING CHALLENGES (POKA-YOKE)
+    // =========================================================================
+    const SCENARIOS = [
+      {
+        title: 'Case 1: Metsäkoneen vauhtipyörän ja ajopumpun kytkentälaippa irtoaa ajossa',
+        badge: 'KANNANALUSKITKA & ASETTUMINEN',
+        description: 'Huollossa asennettiin uudet M14 10.9 -kytkentälaippapultit suoraan yhdellä momentilla ja yhdellä 90° kulmakiristyksellä. Muutaman ajotunnin jälkeen hydrostaattipumpun kytkentälaippa alkoi elää ja pultit löystyivät.',
+        measurements: [
+          'Kierrepituus sisässä: 38 mm (≥ 2,5 × 14 mm = OK)',
+          'Asennustapa: 40 Nm + yksi 90° kulmakiristys (ei esipuristusta/löysäystä)',
+          'Vastinpinnat: Uusi koneistettu kytkentälaippa, ei muokattu vastinpariksi',
+          'Todettu ongelma: Mikrokarheus painui kasaan ja kannanaluskitka söi puristusvoiman'
+        ],
+        options: [
+          {
+            text: 'Lisätään pulttien kierteisiin paksu kuparitahna ja kiristetään 20 % suurempaan momenttiin ilman kulmakiristystä.',
+            correct: false,
+            feedback: 'Väärin. Pelkkä momentti + rasva (19% hyötysuhde) aiheuttaa hallitsemattoman ylikiristyksen eikä poista vastinpintojen asettumispainumaa.'
+          },
+          {
+            text: 'Muokataan vastinpinnat ensin vastinpareiksi (esim. 80 Nm), avataan täysin löysälle (0 Nm) ja tehdään uusi esikiristys + kaksi erillistä kulmakiristystä.',
+            correct: true,
+            feedback: 'Oikein! Ensimmäinen kiristys muokkaa vastinpinnat pareiksi (poistaa asettumispainuman), täysi löysäys vapauttaa kiertymisjännitykset ja kaksi kulmakiristystä murtaa kannanaluskitkan sekä lukitsee puristusvoiman.'
+          },
+          {
+            text: 'Vaihdetaan 17 mm kuusiokannat 16 mm kuusiokolokantoihin linjapainetta korjaamatta.',
+            correct: false,
+            feedback: 'Väärin. Kuusiokolokanta muuttaa kitkasädettä vain noin 8 %, kun alipaine vei 50 % vääntimen tehosta.'
+          }
+        ]
+      },
+      {
+        title: 'Case 2: M10 8.8 -pultit katkeilevat asennuksessa',
+        badge: 'KITKAHÄVIÖ 10% → 19%',
+        description: 'Asentaja kiristää M10 (8.8) -pultteja taulukon kuivan pultin ohjemomentilla, mutta pultit venyvät myötörajan yli ja katkeavat ennen kuin momenttiavain naksahtaa.',
+        measurements: [
+          'Pultti: M10 (8.8), pohjahalkaisija 8,0 mm → Myötövoima ≈ 32,2 kN (3200 kg)',
+          'Havainto: Asentaja on sipaissut kierteisiin ja kannan alle MoS₂-asennusrasvaa',
+          'Fysiikka: Puristusvoimaksi muuttuva osuus nousi 10 %:sta → 19 %:iin (+90 %)'
+        ],
+        options: [
+          {
+            text: 'Rasvaus lähes tuplasi puristusvoiman (+90 %) samalla momenttiavaimen lukemalla. Puhdistetaan voiteluaine pois tai lasketaan kiristysmomenttia vastaavasti.',
+            correct: true,
+            feedback: 'Täsmälleen oikein! Laboratoriomittausten mukaan rasvaus nostaa puristusvoimaosuuden 10 %:sta 19 %:iin, jolloin pultti ylikuormittuu heti jos käytetään kuivan pultin momenttia.'
+          },
+          {
+            text: 'Vaihdetaan momenttiavain pidempivartiseen malliin ja vedetään nopeammalla nykäisyllä.',
+            correct: false,
+            feedback: 'Väärin. Nopea nykäisy ja pidempi varsi eivät muuta 10% → 19% kitkasuhdetta, vaan ylikiristävät pulttia entisestään.'
+          },
+          {
+            text: 'Lyhennetään kierrepituutta alle 1,5 × d, jotta pultti kiertyy nopeammin pohjaan.',
+            correct: false,
+            feedback: 'Väärin. Alle 2,5 × d kierrepituus aiheuttaa kierteen korkkaamisen ennen täyttä puristusvoimaa.'
+          }
+        ]
+      },
+      {
+        title: 'Case 3: Laippa vuotaa koeajossa, vaikka pulttipyssy hakkasi pitkään',
+        badge: 'PAINEILMA 6,4 BAR → 5,0 BAR',
+        description: 'Kokoonpanolinjalla laippaliitokset alkavat vuotaa koeponnistuksessa. Asentaja vakuuttaa käyttäneensä samaa paineilmapulttipyssyä kuin aina ennenkin.',
+        measurements: [
+          'Pulttipyssyn nimellispaine: 6,4 bar (100 % teho)',
+          'Mitattu linjapaine työpisteellä kuormituksen aikana: 5,0 bar',
+          'Työtapa: Kiristys vedettiin pelkällä pulttipyssyllä ilman käsivarmistusta'
+        ],
+        options: [
+          {
+            text: 'Paineen pudotus 6,4 bar → 5,0 bar leikkaa pulttipyssyn tehosta pois -50 %. Korjataan linjapaine 6,4 bariin ja tehdään loppukiristys aina kalibroidulla momenttiavaimella (Poka-Yoke).',
+            correct: true,
+            feedback: 'Oikein! 1,4 barin alipaine (5,0 bar) pudottaa pulttipyssyn tehoa peräti 50 %, ja iskevä kone ei koskaan korvaa varsinaista momentti- tai kulmakiristystä.'
+          },
+          {
+            text: 'Pidennetään pulttipyssyn hakkaamisaikaa 15 sekuntiin per pultti 5,0 barin paineella.',
+            correct: false,
+            feedback: 'Väärin. Kun paine on 5,0 bar (-50 % teho), iskuenergia ei riitä nostamaan esikiristysvoimaa tavoitetasolle.'
+          },
+          {
+            text: 'Vaihdetaan 17 mm kannat 16 mm kantoihin linjapainetta korjaamatta.',
+            correct: false,
+            feedback: 'Väärin. Pienempi kanta muuttaa kitkasädettä vain noin 8 %, kun alipaine vei 50 % vääntimen tehosta.'
+          }
+        ]
+      },
+      {
+        title: 'Case 4: Kulmakiristys suoritettu, mutta puristusvoima jäi puoleen',
+        badge: 'KIERTEEN HAITTA & KIERROSLASKENTA',
+        description: 'Kriittisessä liitoksessa tehtiin esikiristys 40 Nm ja sen jälkeen täysi 180° kulmakiristys. Silti liitos jäi löysälle ja osien välissä oli havaittavissa mikroliikettä.',
+        measurements: [
+          'Kierteen nousu P = 2,0 mm, tarvittava kierrepituus sisässä 36 mm (18 kierrosta)',
+          'Mitattu kierrosmäärä ennen 40 Nm naksahdusta: vain 16,5 kierrosta (1,5 kierrosta = 540° vajaana!)',
+          'Kierteessä havaittiin kolhu ja kuivunutta kierrelukitetta'
+        ],
+        options: [
+          {
+            text: 'Kierteen haitta nosti vastusmomentin 40 Nm:iin jo 1,5 kierrosta ennen kannan kosketusta — kulmakiristys kului tyhjän välyksen ajamiseen. Puhdistetaan kierre, lasketaan kierrokset pohjaan ja uusitaan kiristys.',
+            correct: true,
+            feedback: 'Loistavaa diagnostiikkaa! Kun kierteessä on vika, momenttiavain naksahtaa ilmassa ja kulmakiristyksen asteet menevät hukkaan ennen kuin pultti edes alkaa venyä.'
+          },
+          {
+            text: 'Lisätään vain yksi 30° kulmakiristys päälle kierrettä puhdistamatta.',
+            correct: false,
+            feedback: 'Väärin. 1,5 kierrosta on 540°, joten 30° ei riitä ja vaurioitunut kierre hirttää kiinni.'
+          },
+          {
+            text: 'Pienennetään esikiristysmomentti 40 Nm:stä 20 Nm:iin.',
+            correct: false,
+            feedback: 'Väärin. Pienempi esikiristysmomentti pysähtyy kierteen haittaan vielä aikaisemmin.'
+          }
+        ]
+      }
+    ];
+
+    function selectScenario(idx) {
+      state.currentScenario = idx;
+      for (let i = 0; i < 4; i++) {
+        const btn = document.getElementById(`scen-btn-${i}`);
+        if (i === idx) {
+          btn.className = 'scen-btn p-2.5 rounded-xl border text-left text-xs font-semibold transition bg-amber-500/15 border-amber-500 text-amber-200';
+        } else {
+          btn.className = 'scen-btn p-2.5 rounded-xl border text-left text-xs font-semibold transition bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700';
+        }
+      }
+      renderScenario();
+    }
+
+    function renderScenario() {
+      const s = SCENARIOS[state.currentScenario];
+      const container = document.getElementById('scenario-container');
+
+      container.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-base sm:text-lg font-extrabold text-white">${s.title}</h3>
+          <span class="px-2.5 py-0.5 rounded-md text-[11px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+            ${s.badge}
+          </span>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${s.description}</p>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-sky-400 mb-2">Kenttämittaukset ja havainnot:</div>
+          <ul class="space-y-1.5 text-xs font-mono text-slate-300">
+            ${s.measurements.map(m => `<li>• ${m}</li>`).join('')}
+          </ul>
+        </div>
+
+        <div class="space-y-2.5 pt-1">
+          <div class="text-xs font-bold text-slate-200">Valitse oikea juurisyy ja Poka-Yoke -korjaus:</div>
+          ${s.options.map((opt, idx) => `
+            <button type="button" onclick="answerScenario(${idx})"
+              class="w-full p-3.5 rounded-xl border border-slate-800 bg-slate-900/70 hover:border-amber-500/70 hover:bg-slate-900 text-left text-xs sm:text-sm text-slate-200 transition">
+              <span class="font-mono font-bold text-amber-400 mr-2">${String.fromCharCode(65 + idx)})</span>${opt.text}
+            </button>
+          `).join('')}
+        </div>
+
+        <div id="scenario-feedback" class="hidden rounded-xl p-4 border text-xs sm:text-sm leading-relaxed"></div>
+      `;
+    }
+
+    function answerScenario(optIdx) {
+      const s = SCENARIOS[state.currentScenario];
+      const opt = s.options[optIdx];
+      const fb = document.getElementById('scenario-feedback');
+      fb.classList.remove('hidden');
+
+      if (opt.correct) {
+        state.solvedScenarios[state.currentScenario] = true;
+        fb.className = 'rounded-xl p-4 border text-xs sm:text-sm leading-relaxed bg-emerald-950/70 border-emerald-500/60 text-emerald-200';
+        fb.innerHTML = `<strong>✅ OIKEA DIAGNOOSI:</strong> ${opt.feedback}`;
+      } else {
+        fb.className = 'rounded-xl p-4 border text-xs sm:text-sm leading-relaxed bg-rose-950/70 border-rose-500/60 text-rose-200';
+        fb.innerHTML = `<strong>❌ VIRHEELLINEN PÄÄTELMÄ:</strong> ${opt.feedback}`;
+      }
+
+      const solvedCount = state.solvedScenarios.filter(Boolean).length;
+      document.getElementById('diag-score-badge').textContent = `Ratkaistu: ${solvedCount} / 4`;
+    }
+
+    // =========================================================================
+    // 7. INITIALIZATION & RESIZE HANDLING
+    // =========================================================================
+    window.addEventListener('resize', () => {
+      if (state.activeTab === 'simulator') {
+        drawTorqueAngleCurve();
+      }
+    });
+
+    window.onload = function () {
+      syncBoltScaledControls('M14_109', true);
+      updateSimulation();
+      renderScenario();
+    };
+  </script>
+</body>
+</html>
